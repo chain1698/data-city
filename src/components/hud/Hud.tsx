@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect } from "react";
+import Link from "next/link";
+import { DISTRICTS, DISTRICT_MAP } from "@/lib/districts";
+import { useCityStore } from "@/lib/store";
+import { QUALITY_LABELS, QUALITY_ORDER } from "@/lib/quality";
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+/** HTML interface layered above the 3D world. */
+export default function Hud() {
+  const controlMode = useCityStore((s) => s.controlMode);
+  const activeDistrict = useCityStore((s) => s.activeDistrict);
+  const panelDistrict = useCityStore((s) => s.panelDistrict);
+  const nearbyDistrict = useCityStore((s) => s.nearbyDistrict);
+  const navTarget = useCityStore((s) => s.navTarget);
+  const controlsHelpVisible = useCityStore((s) => s.controlsHelpVisible);
+  const setControlsHelpVisible = useCityStore((s) => s.setControlsHelpVisible);
+  const setNavTarget = useCityStore((s) => s.setNavTarget);
+  const setActiveDistrict = useCityStore((s) => s.setActiveDistrict);
+  const focusDistrict = useCityStore((s) => s.focusDistrict);
+  const resumeExploration = useCityStore((s) => s.resumeExploration);
+  const closePanel = useCityStore((s) => s.closePanel);
+  const setMode = useCityStore((s) => s.setMode);
+  const quality = useCityStore((s) => s.quality);
+  const setQuality = useCityStore((s) => s.setQuality);
+
+  const panelId = panelDistrict ?? (controlMode === "cinematic" ? activeDistrict : null);
+  const district = panelId ? DISTRICT_MAP[panelId] : null;
+
+  // E to inspect a nearby district, Escape to close panels / end focus.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return;
+      const store = useCityStore.getState();
+      if (event.code === "KeyE") {
+        if (
+          store.controlMode === "player" &&
+          store.nearbyDistrict &&
+          !store.panelDistrict
+        ) {
+          store.setPanelDistrict(store.nearbyDistrict);
+          event.preventDefault();
+        }
+      } else if (event.code === "Escape") {
+        if (store.panelDistrict || store.activeDistrict) {
+          store.closePanel();
+          event.preventDefault();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const cycleQuality = () => {
+    const index = QUALITY_ORDER.indexOf(quality);
+    setQuality(QUALITY_ORDER[(index + 1) % QUALITY_ORDER.length]);
+  };
+
+  const onChipClick = (id: (typeof DISTRICTS)[number]["id"]) => {
+    if (controlMode === "player") {
+      // Chips set a navigation objective instead of hijacking the camera.
+      setNavTarget(navTarget === id ? null : id);
+    } else {
+      focusDistrict(id);
+    }
+  };
+
+  const nearby = nearbyDistrict ? DISTRICT_MAP[nearbyDistrict] : null;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-20">
+      {/* Top bar */}
+      <header className="animate-drift-up flex items-start justify-between p-4 sm:p-6">
+        <div className="pointer-events-auto">
+          <p className="text-glow-cyan text-lg font-semibold leading-none tracking-tight text-foreground">
+            DATA<span className="text-cyan">{"//"}</span>CITY
+          </p>
+          <p className="mt-1 font-mono text-[10px] tracking-[0.3em] text-muted">
+            DATAWITHMAJID
+          </p>
+        </div>
+        <nav className="pointer-events-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setControlsHelpVisible(!controlsHelpVisible)}
+            title="Show controls"
+            className="holo-chip rounded-sm px-3 py-2 font-mono text-[10px] tracking-[0.15em] text-muted"
+          >
+            ? CONTROLS
+          </button>
+          <button
+            type="button"
+            onClick={cycleQuality}
+            title="Rendering quality"
+            className="holo-chip rounded-sm px-3 py-2 font-mono text-[10px] tracking-[0.15em] text-muted"
+          >
+            GFX · {QUALITY_LABELS[quality].toUpperCase()}
+          </button>
+          <Link
+            href="/portfolio"
+            className="holo-chip hidden rounded-sm px-3 py-2 font-mono text-[10px] tracking-[0.15em] text-muted sm:block"
+          >
+            QUICK PORTFOLIO
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMode("landing")}
+            className="holo-chip rounded-sm px-3 py-2 font-mono text-[10px] tracking-[0.15em] text-muted"
+          >
+            EXIT EXPLORATION
+          </button>
+        </nav>
+      </header>
+
+      {/* Controls guide — fades once the explorer starts moving */}
+      {controlMode === "player" && controlsHelpVisible && (
+        <div className="animate-drift-up pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
+          <div className="holo-panel rounded-sm px-6 py-3 text-center">
+            <p className="font-mono text-[11px] tracking-[0.25em] text-cyan">
+              WASD MOVE · SHIFT SPRINT · SPACE JUMP · MOUSE LOOK
+            </p>
+            <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-muted">
+              E INSPECT DISTRICT · ESC CLOSE · WHEEL ZOOM
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Proximity prompt */}
+      {controlMode === "player" && nearby && !panelId && (
+        <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
+          <p
+            className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
+            style={{ color: nearby.accent }}
+          >
+            E — INSPECT DISTRICT · {nearby.name.toUpperCase()}
+          </p>
+        </div>
+      )}
+
+      {/* District info panel */}
+      {district && (
+        <aside className="holo-panel animate-drift-up pointer-events-auto absolute right-4 top-24 w-[19rem] rounded-sm p-5 sm:right-6">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p
+                className="font-mono text-[10px] tracking-[0.25em]"
+                style={{ color: district.accent }}
+              >
+                DISTRICT {controlMode === "cinematic" ? "FOCUS" : "REPORT"}
+              </p>
+              <h2 className="mt-1 text-xl font-semibold tracking-tight text-foreground">
+                {district.name}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={closePanel}
+              aria-label="Close district panel"
+              className="holo-chip rounded-sm px-2 py-1 font-mono text-xs text-muted"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="mt-1 font-mono text-[11px] tracking-[0.12em] text-muted">
+            {district.role.toUpperCase()}
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-muted">{district.description}</p>
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+            {controlMode === "cinematic" ? (
+              <button
+                type="button"
+                onClick={resumeExploration}
+                className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-cyan"
+              >
+                RESUME EXPLORATION
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => focusDistrict(district.id)}
+                className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-muted"
+              >
+                FOCUS DISTRICT
+              </button>
+            )}
+          </div>
+          <p
+            className="mt-3 font-mono text-[10px] tracking-[0.15em]"
+            style={{ color: district.accent }}
+          >
+            INTERIOR ACCESS — NEXT MILESTONE
+          </p>
+        </aside>
+      )}
+
+      {/* District navigation */}
+      <nav className="animate-drift-up pointer-events-auto absolute inset-x-0 bottom-4 flex flex-wrap items-center justify-center gap-2 px-4 sm:bottom-6">
+        <button
+          type="button"
+          data-active={controlMode === "player" ? navTarget === null : activeDistrict === null}
+          onClick={() => {
+            if (controlMode === "player") setNavTarget(null);
+            else setActiveDistrict(null);
+          }}
+          className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-muted"
+        >
+          {controlMode === "player" ? "CLEAR MARKER" : "OVERVIEW"}
+        </button>
+        {DISTRICTS.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            data-active={controlMode === "player" ? navTarget === d.id : activeDistrict === d.id}
+            onClick={() => onChipClick(d.id)}
+            style={{ "--chip-accent": d.accent } as React.CSSProperties}
+            className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-muted"
+          >
+            {d.name.toUpperCase()}
+          </button>
+        ))}
+      </nav>
+
+      {/* Hint */}
+      <p className="absolute bottom-20 left-6 hidden font-mono text-[10px] tracking-[0.2em] text-muted/60 lg:block">
+        {controlMode === "player"
+          ? "CHIPS SET A NAV MARKER · WALK TO A DISTRICT AND PRESS E"
+          : "CINEMATIC VIEW · CONTROL RETURNS IN A MOMENT"}
+      </p>
+    </div>
+  );
+}

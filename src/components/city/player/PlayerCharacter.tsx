@@ -1,0 +1,296 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
+import type Rapier from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { DISTRICTS } from "@/lib/districts";
+import { PLAYER_SPAWN, playerState } from "@/lib/playerState";
+import { useCityStore } from "@/lib/store";
+import { movementInput, useMovementInput } from "@/lib/useMovementInput";
+
+const WALK_SPEED = 4.2;
+const SPRINT_SPEED = 7.6;
+const ACCEL = 12; // exponential-damping rate toward target velocity
+const JUMP_VELOCITY = 7.4;
+const RESPAWN_Y = -10;
+/** Distance from a district centre that counts as "at the entrance". */
+const DISTRICT_NEAR_RADIUS = 12.5;
+
+const _camForward = new THREE.Vector3();
+const _camRight = new THREE.Vector3();
+const _targetVel = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+const SUIT = { color: "#141d30", roughness: 0.6, metalness: 0.25 };
+const TRIM = { color: "#0c1322", roughness: 0.5, metalness: 0.35 };
+
+interface ExplorerMeshProps {
+  armL: React.Ref<THREE.Group>;
+  armR: React.Ref<THREE.Group>;
+  legL: React.Ref<THREE.Group>;
+  legR: React.Ref<THREE.Group>;
+}
+
+/**
+ * The Data City explorer — a stylised low-poly figure built from primitives.
+ * ~11 meshes, 3 material definitions, no external assets. Origin at the feet.
+ */
+function ExplorerMesh({ armL, armR, legL, legR }: ExplorerMeshProps) {
+  return (
+    <group>
+      {/* Torso */}
+      <mesh position={[0, 1.06, 0]}>
+        <capsuleGeometry args={[0.21, 0.46, 4, 10]} />
+        <meshStandardMaterial {...SUIT} />
+      </mesh>
+      {/* Chest light */}
+      <mesh position={[0, 1.22, 0.185]}>
+        <boxGeometry args={[0.07, 0.1, 0.03]} />
+        <meshStandardMaterial
+          color="#000000"
+          emissive="#37e0ff"
+          emissiveIntensity={1.8}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Head + visor */}
+      <mesh position={[0, 1.62, 0]}>
+        <sphereGeometry args={[0.155, 14, 12]} />
+        <meshStandardMaterial {...SUIT} />
+      </mesh>
+      <mesh position={[0, 1.64, 0.125]}>
+        <boxGeometry args={[0.19, 0.055, 0.06]} />
+        <meshStandardMaterial
+          color="#000000"
+          emissive="#7deaff"
+          emissiveIntensity={2.2}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Data pack with status strip */}
+      <mesh position={[0, 1.14, -0.21]}>
+        <boxGeometry args={[0.28, 0.34, 0.13]} />
+        <meshStandardMaterial {...TRIM} />
+      </mesh>
+      <mesh position={[0, 1.14, -0.28]}>
+        <boxGeometry args={[0.05, 0.22, 0.012]} />
+        <meshStandardMaterial
+          color="#000000"
+          emissive="#37e0ff"
+          emissiveIntensity={1.6}
+          toneMapped={false}
+        />
+      </mesh>
+      {/* Arms — pivot at the shoulder */}
+      <group ref={armL} position={[-0.3, 1.34, 0]}>
+        <mesh position={[0, -0.24, 0]}>
+          <capsuleGeometry args={[0.065, 0.34, 4, 8]} />
+          <meshStandardMaterial {...SUIT} />
+        </mesh>
+      </group>
+      <group ref={armR} position={[0.3, 1.34, 0]}>
+        <mesh position={[0, -0.24, 0]}>
+          <capsuleGeometry args={[0.065, 0.34, 4, 8]} />
+          <meshStandardMaterial {...SUIT} />
+        </mesh>
+      </group>
+      {/* Legs — pivot at the hip */}
+      <group ref={legL} position={[-0.12, 0.78, 0]}>
+        <mesh position={[0, -0.36, 0]}>
+          <capsuleGeometry args={[0.085, 0.5, 4, 8]} />
+          <meshStandardMaterial {...TRIM} />
+        </mesh>
+      </group>
+      <group ref={legR} position={[0.12, 0.78, 0]}>
+        <mesh position={[0, -0.36, 0]}>
+          <capsuleGeometry args={[0.085, 0.5, 4, 8]} />
+          <meshStandardMaterial {...TRIM} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+export default function PlayerCharacter() {
+  const bodyRef = useRef<RapierRigidBody>(null);
+  const visualRef = useRef<THREE.Group>(null);
+  const armL = useRef<THREE.Group>(null);
+  const armR = useRef<THREE.Group>(null);
+  const legL = useRef<THREE.Group>(null);
+  const legR = useRef<THREE.Group>(null);
+  useMovementInput();
+  const { world, rapier } = useRapier();
+
+  // Animation + heading state lives in refs — never in React state.
+  const anim = useRef({ phase: 0, heading: Math.PI, wasMoving: false });
+  const groundRayRef = useRef<Rapier.Ray | null>(null);
+
+  useEffect(() => {
+    playerState.body = bodyRef.current;
+    return () => {
+      playerState.body = null;
+    };
+  }, []);
+
+  // Dev-only automation/debug handle, consumed by the browser test driver.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "development") return;
+    const host = window as unknown as { __DC_DEBUG?: unknown };
+    host.__DC_DEBUG = {
+      player: () => ({
+        x: playerState.position.x,
+        y: playerState.position.y,
+        z: playerState.position.z,
+        grounded: playerState.grounded,
+      }),
+      camera: () => ({
+        x: playerState.cameraPosition.x,
+        y: playerState.cameraPosition.y,
+        z: playerState.cameraPosition.z,
+      }),
+      store: () => {
+        const s = useCityStore.getState();
+        return {
+          mode: s.mode,
+          controlMode: s.controlMode,
+          nearbyDistrict: s.nearbyDistrict,
+          panelDistrict: s.panelDistrict,
+          activeDistrict: s.activeDistrict,
+          navTarget: s.navTarget,
+        };
+      },
+    };
+    return () => {
+      delete host.__DC_DEBUG;
+    };
+  }, []);
+
+  useFrame(({ camera }, delta) => {
+    const body = bodyRef.current;
+    if (!body) return;
+
+    const t = body.translation();
+
+    // Safe respawn if anything ever pushes the explorer out of the world.
+    if (t.y < RESPAWN_Y) {
+      body.setTranslation({ x: PLAYER_SPAWN[0], y: PLAYER_SPAWN[1], z: PLAYER_SPAWN[2] }, true);
+      body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      return;
+    }
+
+    playerState.position.set(t.x, t.y, t.z);
+
+    // Grounded: one short ray from the capsule centre, ignoring the player.
+    if (!groundRayRef.current) {
+      groundRayRef.current = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    }
+    const groundRay = groundRayRef.current;
+    groundRay.origin.x = t.x;
+    groundRay.origin.y = t.y + 0.3;
+    groundRay.origin.z = t.z;
+    const hit = world.castRay(groundRay, 0.55, true, undefined, undefined, undefined, body);
+    const grounded = hit !== null;
+    playerState.grounded = grounded;
+
+    const store = useCityStore.getState();
+    const vel = body.linvel();
+
+    // Movement is only accepted in player mode; otherwise decelerate to rest.
+    const active = store.controlMode === "player";
+    const f = active ? Number(movementInput.forward) - Number(movementInput.back) : 0;
+    const r = active ? Number(movementInput.right) - Number(movementInput.left) : 0;
+
+    _targetVel.set(0, 0, 0);
+    if (f !== 0 || r !== 0) {
+      // Camera-relative movement basis, flattened to the ground plane.
+      camera.getWorldDirection(_camForward);
+      _camForward.y = 0;
+      _camForward.normalize();
+      _camRight.crossVectors(_camForward, UP);
+      _targetVel
+        .addScaledVector(_camForward, f)
+        .addScaledVector(_camRight, r)
+        .normalize()
+        .multiplyScalar(movementInput.sprint ? SPRINT_SPEED : WALK_SPEED);
+    }
+
+    // Smooth accelerate/decelerate (frame-rate independent).
+    const k = 1 - Math.exp(-delta * ACCEL);
+    const newVx = vel.x + (_targetVel.x - vel.x) * k;
+    const newVz = vel.z + (_targetVel.z - vel.z) * k;
+
+    let newVy = vel.y;
+    if (active && movementInput.jumpQueued && grounded && vel.y <= 0.1) {
+      newVy = JUMP_VELOCITY;
+    }
+    movementInput.jumpQueued = false;
+
+    body.setLinvel({ x: newVx, y: newVy, z: newVz }, true);
+
+    // ---- Visuals (refs only, no React state) ----
+    const visual = visualRef.current;
+    const speed = Math.hypot(newVx, newVz);
+    const speedRatio = Math.min(speed / SPRINT_SPEED, 1);
+    const a = anim.current;
+
+    if (visual) {
+      if (speed > 0.4) {
+        const targetHeading = Math.atan2(newVx, newVz);
+        let diff = targetHeading - a.heading;
+        diff = ((diff + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        a.heading += diff * (1 - Math.exp(-delta * 10));
+        visual.rotation.y = a.heading;
+      }
+      a.phase += delta * (2.4 + speedRatio * 9);
+      const swing = Math.sin(a.phase);
+      const amp = grounded ? speedRatio : 0;
+      if (armL.current) armL.current.rotation.x = swing * 0.8 * amp;
+      if (armR.current) armR.current.rotation.x = -swing * 0.8 * amp;
+      if (legL.current) legL.current.rotation.x = grounded ? -swing * 0.9 * amp : 0.45;
+      if (legR.current) legR.current.rotation.x = grounded ? swing * 0.9 * amp : -0.25;
+      // Subtle run bob + idle breathing.
+      visual.position.y = grounded
+        ? Math.abs(Math.sin(a.phase)) * 0.05 * amp + Math.sin(a.phase * 0.4) * 0.008
+        : 0;
+    }
+
+    // ---- Rare store updates (only on change) ----
+    let nearestId: (typeof DISTRICTS)[number]["id"] | null = null;
+    let nearestDist = DISTRICT_NEAR_RADIUS;
+    for (const district of DISTRICTS) {
+      const dx = district.position[0] - t.x;
+      const dz = district.position[2] - t.z;
+      const d = Math.hypot(dx, dz);
+      if (d < nearestDist) {
+        nearestId = district.id;
+        nearestDist = d;
+      }
+    }
+    if (store.nearbyDistrict !== nearestId) store.setNearbyDistrict(nearestId);
+    if (store.navTarget && store.navTarget === nearestId) store.setNavTarget(null);
+
+    const movingNow = speedRatio > 0.12 && active;
+    if (movingNow && !a.wasMoving && store.controlsHelpVisible) {
+      store.setControlsHelpVisible(false);
+    }
+    a.wasMoving = movingNow;
+  });
+
+  return (
+    <RigidBody
+      ref={bodyRef}
+      colliders={false}
+      position={PLAYER_SPAWN}
+      lockRotations
+      linearDamping={0}
+      angularDamping={1}
+    >
+      <CapsuleCollider args={[0.55, 0.33]} position={[0, 0.9, 0]} friction={0.15} />
+      <group ref={visualRef} rotation-y={Math.PI}>
+        <ExplorerMesh armL={armL} armR={armR} legL={legL} legR={legR} />
+      </group>
+    </RigidBody>
+  );
+}
