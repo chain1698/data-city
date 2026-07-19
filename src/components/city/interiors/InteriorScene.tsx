@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef } from "react";
-import { Html } from "@react-three/drei";
+import { useRef, useState } from "react";
+import { Html, useCursor } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { CuboidCollider, CylinderCollider, RigidBody } from "@react-three/rapier";
 import * as THREE from "three";
 import type { DistrictId } from "@/lib/districts";
 import { DISTRICT_MAP } from "@/lib/districts";
 import { INTERIORS, type InteriorExhibit } from "@/lib/interiors";
+import { playerState } from "@/lib/playerState";
 import { useCityStore } from "@/lib/store";
 import InteriorRoom, { polar, TRIM } from "./InteriorRoom";
 import CommandHubInterior from "./CommandHubInterior";
@@ -15,37 +16,62 @@ import CommandHubInterior from "./CommandHubInterior";
 /** Exhibit stands around the back half of the room (0 rad = the exit gate). */
 const EXHIBIT_ANGLES = [(110 * Math.PI) / 180, (155 * Math.PI) / 180, (205 * Math.PI) / 180, (250 * Math.PI) / 180];
 const EXHIBIT_RADIUS = 9.6;
+/** Distance from a stand that counts as "standing at it". */
+const EXHIBIT_NEAR_RADIUS = 3.2;
 
-/** One pedestal + floating holographic text panel. */
+/** One pedestal + floating holographic text panel, hoverable and clickable
+ * (opens the shared ReadingPanel — same pattern as Command Hub stations). */
 function ExhibitStand({
   exhibit,
   angle,
   accent,
+  districtId,
+  index,
 }: {
   exhibit: InteriorExhibit;
   angle: number;
   accent: string;
+  districtId: DistrictId;
+  index: number;
 }) {
+  const [hovered, setHovered] = useState(false);
+  useCursor(hovered);
+
   return (
-    <group position={polar(angle, EXHIBIT_RADIUS)} rotation-y={angle + Math.PI}>
+    <group
+      position={polar(angle, EXHIBIT_RADIUS)}
+      rotation-y={angle + Math.PI}
+      onClick={(event) => {
+        event.stopPropagation();
+        const s = useCityStore.getState();
+        if (s.controlMode === "player" && s.interior === districtId) {
+          s.setExhibitPanel({ districtId, index });
+        }
+      }}
+      onPointerOver={(event) => {
+        event.stopPropagation();
+        setHovered(true);
+      }}
+      onPointerOut={() => setHovered(false)}
+    >
       <mesh position={[0, 0.5, 0]}>
         <boxGeometry args={[1.6, 1, 0.8]} />
         <meshStandardMaterial {...TRIM} />
       </mesh>
-      {/* Emissive lip along the pedestal top edge */}
+      {/* Emissive lip along the pedestal top edge — brightens on hover */}
       <mesh position={[0, 1.02, 0.38]}>
         <boxGeometry args={[1.5, 0.05, 0.03]} />
         <meshStandardMaterial
           color="#000000"
           emissive={accent}
-          emissiveIntensity={1.6}
+          emissiveIntensity={hovered ? 2.6 : 1.6}
           toneMapped={false}
         />
       </mesh>
       {/* Light beam hinting at the projection */}
       <mesh position={[0, 1.7, 0]}>
         <cylinderGeometry args={[0.02, 0.3, 1.3, 8, 1, true]} />
-        <meshBasicMaterial color={accent} transparent opacity={0.14} depthWrite={false} />
+        <meshBasicMaterial color={accent} transparent opacity={hovered ? 0.22 : 0.14} depthWrite={false} />
       </mesh>
       <Html position={[0, 2.9, 0]} center distanceFactor={9} zIndexRange={[10, 0]}>
         <div
@@ -59,6 +85,7 @@ function ExhibitStand({
             {exhibit.title}
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted">{exhibit.body}</p>
+          <p className="mt-1.5 font-mono text-[9px] tracking-[0.2em] text-muted">E — OPEN</p>
         </div>
       </Html>
     </group>
@@ -72,12 +99,31 @@ function GenericInteriorContent({ districtId }: { districtId: DistrictId }) {
   const accent = district.accent;
   const coreRef = useRef<THREE.Mesh>(null);
   const reducedMotion = useCityStore((s) => s.reducedMotion);
+  const lastNearby = useRef<number | null>(null);
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
     if (coreRef.current && !reducedMotion) {
       coreRef.current.rotation.y = t * 0.6;
       coreRef.current.position.y = 2.4 + Math.sin(t * 1.4) * 0.12;
+    }
+
+    // Nearest exhibit within reach → store.exhibitNearby (on change only),
+    // mirroring CommandHubInterior's hubNearby scan.
+    const p = playerState.position;
+    let nearest: number | null = null;
+    let nearestDist = EXHIBIT_NEAR_RADIUS;
+    EXHIBIT_ANGLES.forEach((angle, i) => {
+      const [sx, , sz] = polar(angle, EXHIBIT_RADIUS);
+      const d = Math.hypot(sx - p.x, sz - p.z);
+      if (d < nearestDist) {
+        nearest = i;
+        nearestDist = d;
+      }
+    });
+    if (nearest !== lastNearby.current) {
+      lastNearby.current = nearest;
+      useCityStore.getState().setExhibitNearby(nearest);
     }
   });
 
@@ -133,6 +179,8 @@ function GenericInteriorContent({ districtId }: { districtId: DistrictId }) {
           exhibit={exhibit}
           angle={EXHIBIT_ANGLES[i % EXHIBIT_ANGLES.length]}
           accent={accent}
+          districtId={districtId}
+          index={i}
         />
       ))}
     </group>
