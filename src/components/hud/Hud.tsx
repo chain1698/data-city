@@ -10,6 +10,7 @@ import { movementInput } from "@/lib/useMovementInput";
 import { QUALITY_LABELS, QUALITY_ORDER } from "@/lib/quality";
 import InteriorTransition from "./InteriorTransition";
 import IntroOverlay from "./IntroOverlay";
+import Minimap from "./Minimap";
 import ReadingPanel from "./ReadingPanel";
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -31,6 +32,8 @@ export default function Hud() {
   const introActive = useCityStore((s) => s.introActive);
   const hubNearby = useCityStore((s) => s.hubNearby);
   const hubPanel = useCityStore((s) => s.hubPanel);
+  const exhibitNearby = useCityStore((s) => s.exhibitNearby);
+  const exhibitPanel = useCityStore((s) => s.exhibitPanel);
   const controlsHelpVisible = useCityStore((s) => s.controlsHelpVisible);
   const setControlsHelpVisible = useCityStore((s) => s.setControlsHelpVisible);
   const setNavTarget = useCityStore((s) => s.setNavTarget);
@@ -71,13 +74,16 @@ export default function Hud() {
       }
 
       if (event.code === "KeyE") {
-        if (store.controlMode !== "player" || store.hubPanel) return;
+        if (store.controlMode !== "player" || store.hubPanel || store.exhibitPanel) return;
         if (store.interior) {
           if (store.nearExit && !store.panelDistrict) {
             store.requestInterior(null);
             event.preventDefault();
           } else if (store.interior === "command-hub" && store.hubNearby) {
             store.setHubPanel(store.hubNearby);
+            event.preventDefault();
+          } else if (store.interior !== "command-hub" && store.exhibitNearby !== null) {
+            store.setExhibitPanel({ districtId: store.interior, index: store.exhibitNearby });
             event.preventDefault();
           }
         } else if (store.nearbyDistrict && !store.panelDistrict) {
@@ -94,9 +100,13 @@ export default function Hud() {
           store.requestInterior(store.nearbyDistrict);
           event.preventDefault();
         }
+      } else if (event.code === "KeyM") {
+        store.toggleMinimap();
+        event.preventDefault();
       } else if (event.code === "Escape") {
-        if (store.hubPanel) {
-          store.setHubPanel(null);
+        if (store.hubPanel || store.exhibitPanel) {
+          if (store.hubPanel) store.setHubPanel(null);
+          if (store.exhibitPanel) store.setExhibitPanel(null);
           event.preventDefault();
         } else if (store.panelDistrict || store.activeDistrict) {
           store.closePanel();
@@ -184,6 +194,9 @@ export default function Hud() {
             <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-muted">
               E INSPECT · F ENTER DISTRICT · ESC CLOSE · WHEEL ZOOM
             </p>
+            <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-muted">
+              R RECENTER CAMERA · M TOGGLE MINIMAP
+            </p>
           </div>
         </div>
       )}
@@ -218,6 +231,7 @@ export default function Hud() {
       {interior === "command-hub" && hubNearby && !nearExit && !hubPanel && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
           <p
+            aria-live="polite"
             className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
             style={{ color: DISTRICT_MAP["command-hub"].accent }}
           >
@@ -226,10 +240,31 @@ export default function Hud() {
         </div>
       )}
 
-      {/* Proximity prompt — district entrance (plaza) */}
+      {/* Proximity prompt — generic interior exhibit */}
+      {insideDistrict &&
+        interior !== "command-hub" &&
+        exhibitNearby !== null &&
+        !nearExit &&
+        !exhibitPanel &&
+        insideSpec && (
+          <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
+            <p
+              aria-live="polite"
+              className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
+              style={{ color: insideDistrict.accent }}
+            >
+              E — OPEN · {insideSpec.exhibits[exhibitNearby].title.toUpperCase()}
+            </p>
+          </div>
+        )}
+
+      {/* Proximity prompt — district entrance (plaza). Both real bindings
+          (E inspects, F enters — see the milestone report) are named so the
+          prompt stays truthful; nearbyDistrict guarantees only one at a time. */}
       {controlMode === "player" && !interior && !introActive && nearby && !panelId && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
           <p
+            aria-live="polite"
             className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
             style={{ color: nearby.accent }}
           >
@@ -242,6 +277,7 @@ export default function Hud() {
       {interior && nearExit && insideDistrict && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
           <p
+            aria-live="polite"
             className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
             style={{ color: insideDistrict.accent }}
           >
@@ -350,6 +386,7 @@ export default function Hud() {
         </p>
       )}
 
+      <Minimap />
       <ReadingPanel />
       <IntroOverlay />
       <InteriorTransition />
