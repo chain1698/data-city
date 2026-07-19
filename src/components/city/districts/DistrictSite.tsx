@@ -92,6 +92,45 @@ export default function DistrictSite({ district, children }: DistrictSiteProps) 
         distance={30}
       />
 
+      {/* Entrance portal — shared primitive for every district, facing the
+          plaza/road side. Glow brightens with proximity (the same `lit`
+          state driving the rim ring), giving the entrance a single, legible
+          "this is the way in" treatment before any prompt text appears. */}
+      <group position={[0, 0, 8.3]}>
+        {[-1.7, 1.7].map((x) => (
+          <mesh key={x} position={[x, 2.1, 0]}>
+            <boxGeometry args={[0.45, 4.2, 0.45]} />
+            <meshStandardMaterial color="#0a1120" roughness={0.55} metalness={0.4} />
+          </mesh>
+        ))}
+        <mesh position={[0, 4.3, 0]}>
+          <boxGeometry args={[3.85, 0.4, 0.5]} />
+          <meshStandardMaterial color="#0a1120" roughness={0.55} metalness={0.4} />
+        </mesh>
+        <mesh position={[0, 4.05, 0.26]}>
+          <boxGeometry args={[3.6, 0.06, 0.05]} />
+          <meshStandardMaterial
+            color="#000000"
+            emissive={district.accent}
+            emissiveIntensity={lit ? 2.4 : 1}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh position={[0, 2.1, 0]}>
+          <planeGeometry args={[2.9, 3.9]} />
+          <meshStandardMaterial
+            color="#000000"
+            emissive={district.accent}
+            emissiveIntensity={lit ? 0.5 : 0.16}
+            transparent
+            opacity={0.24}
+            side={THREE.DoubleSide}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
       {children}
 
       {isNavTarget && <NavMarker accent={district.accent} height={district.labelHeight - 3} />}
