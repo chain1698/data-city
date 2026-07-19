@@ -3,9 +3,8 @@ import { PROFILE } from "./profile";
 
 /**
  * Interior content for every district. Exhibits are honest by design: they
- * describe capabilities, status and policy — never fabricated case studies.
- * Real project write-ups replace STATUS exhibits milestone by milestone
- * (the site-wide "no filler" pledge).
+ * describe capabilities, status and policy, never fabricated case studies.
+ * Real project write-ups replace reserved exhibits milestone by milestone.
  */
 
 export interface InteriorExhibit {
@@ -43,19 +42,19 @@ export const INTERIORS: Record<DistrictId, InteriorSpec> = {
     id: "command-hub",
     hall: "Operations Floor",
     intro:
-      "Projects headquarters. Case studies deploy to these bays as they are documented — nothing ships as filler.",
+      "Projects headquarters. Case studies deploy to these bays as they are documented; nothing ships as filler.",
     route: "/projects",
     routeLabel: "OPEN PROJECT REGISTRY",
     exhibits: [
       {
         title: "Deployment Bays",
-        tag: "STATUS — RESERVED",
-        body: "Three bays stand ready for shipped project case studies — each with its context, data work and outcome. Every bay deploys with its own milestone.",
+        tag: "STATUS - RESERVED",
+        body: "Three bays stand ready for shipped project case studies, each with its context, data work and outcome. Every bay deploys with its own milestone.",
       },
       {
         title: "Documentation Pipeline",
         tag: "IN PROGRESS",
-        body: "Real work is being written up right now. When a case study clears review it moves straight from this pipeline to a deployment bay, data story intact.",
+        body: "Real work is written up only after it clears review. When a case study is verified, it moves from this pipeline to a deployment bay with its data story intact.",
       },
       {
         title: "The No-Filler Pledge",
@@ -71,89 +70,89 @@ export const INTERIORS: Record<DistrictId, InteriorSpec> = {
   },
   "dashboard-district": {
     id: "dashboard-district",
-    hall: "Broadcast Floor",
+    hall: "Dashboard Broadcast Floor",
     intro:
-      "Control room of the BI tower. Dashboards, reporting systems and visual analytics are broadcast from here.",
+      "Control room of the BI tower. Business Intelligence, dashboards and reporting turn analysis into decisions here.",
     route: "/portfolio",
     routeLabel: "OPEN QUICK PORTFOLIO",
     exhibits: [
       {
         title: "Business Intelligence",
         tag: "CAPABILITY",
-        body: "Dashboards and reporting systems that turn raw tables into decisions — KPI design, drill-down paths and refresh pipelines that people actually use.",
+        body: "Business questions are translated into measurable views: clear KPIs, useful comparisons and reporting that makes the next decision easier.",
       },
       {
-        title: "Visual Analytics",
+        title: "Dashboards & Reporting",
         tag: "CAPABILITY",
-        body: "Charts built to answer questions, not decorate slides. Layout, visual hierarchy and honest scales come before ornament.",
+        body: "Dashboards are framed as working instruments, not decoration. Layout, visual hierarchy and honest scales come before ornament.",
       },
       {
-        title: "Screens Warming Up",
-        tag: "STATUS",
-        body: "The tower's live screens light up when real dashboards ship. Until then it broadcasts intent — never placeholder charts.",
+        title: "Analytical Thinking",
+        tag: "METHOD",
+        body: "The district moves from question to evidence to report: define the decision, inspect the data, then choose the simplest display that can carry the truth.",
       },
       {
-        title: "The Fast Lane",
-        tag: "SHORTCUT",
-        body: "Short on time? The Quick Portfolio page carries the essentials of this whole city on a single flat page — no 3D required.",
+        title: "Static Route",
+        tag: "ROUTE",
+        body: "The Quick Portfolio page is the flat panel for this district: identity, education, skills and the city map without entering the 3D experience.",
       },
     ],
   },
   "insights-tower": {
     id: "insights-tower",
-    hall: "Modelling Deck",
+    hall: "Analytics Direction Deck",
     intro:
-      "The tallest structure in the city computes statistical analysis, forecasting and machine-learning models.",
+      "The tower connects education, analytical direction and the resume-request route without adding unverified credentials.",
     route: "/resume",
     routeLabel: "OPEN CREDENTIALS ARCHIVE",
     exhibits: [
       {
-        title: "Statistical Analysis",
-        tag: "CAPABILITY",
-        body: "From exploratory analysis to hypothesis testing — conclusions sized to the evidence, with uncertainty stated rather than hidden.",
+        title: "Master's Direction",
+        tag: "EDUCATION",
+        body: "Master's, Data Science & Business Intelligence at EDC Paris Business School. No dates, grades or thesis details are published because none were supplied.",
       },
       {
-        title: "Machine Learning",
-        tag: "CAPABILITY",
-        body: "Predictive models built end to end: features, training, validation and the honest question of whether a simpler baseline already wins.",
+        title: "Business Foundation",
+        tag: "EDUCATION",
+        body: "Bachelor's, Business and Management at the University of Portsmouth. The business background frames the analytics work around decisions, not just models.",
       },
       {
-        title: "Forecasting",
+        title: "Analytics & Machine Learning",
         tag: "CAPABILITY",
-        body: "Time-series work that separates signal from seasonality — the orbital ring above the tower marks models currently in training.",
+        body: "Machine Learning belongs here as a disciplined capability: features, validation and the honest question of whether a simpler baseline already wins.",
       },
       {
-        title: "Credentials Archive",
-        tag: "STATUS",
-        body: "The full resume — experience, education, certifications and a downloadable PDF — publishes with an upcoming milestone. Until then, request it by email.",
+        title: "Resume Route",
+        tag: "ROUTE",
+        body: "The Credentials Archive lists the verified education and keeps the resume PDF honest: no file is published yet, so the route asks visitors to request it by email.",
       },
     ],
   },
   "python-labs": {
     id: "python-labs",
-    hall: "Research Reactor",
+    hall: "Knowledge Laboratory",
     intro:
-      "Experiments, notebooks, automation tools and libraries are prototyped inside the containment rings.",
+      "A focused lab for Python, Data Analysis, Machine Learning and Natural Language Processing as capability exhibits.",
     exhibits: [
       {
-        title: "Notebooks & Experiments",
+        title: "Python",
         tag: "CAPABILITY",
-        body: "Exploratory work happens in notebooks first — quick hypotheses, honest dead ends and the occasional result worth graduating to production.",
+        body: "Python is the working language for collection, cleaning, analysis and repeatable scripts. The lab treats code as a way to make evidence easier to inspect.",
       },
       {
-        title: "Automation Tools",
+        title: "Data Analysis",
         tag: "CAPABILITY",
-        body: "Python scripts and small tools that remove manual steps from data workflows — the boring work that keeps pipelines trustworthy.",
+        body: "Exploration starts here: inspect the structure, question the outliers, separate signal from noise and keep the method visible.",
       },
       {
-        title: "Containment Protocol",
-        tag: "POLICY",
-        body: "Experiments graduate to production — and to the Command Hub registry — only after they survive review. Failed experiments stay in the lab.",
+        title: "Machine Learning",
+        tag: "CAPABILITY",
+        body: "Models are framed as tools inside a wider workflow: data preparation, baseline checks, validation and clear limits before any result is trusted.",
       },
       {
-        title: "Lab Journal",
-        tag: "STATUS",
-        body: "Published experiments and library write-ups will be logged on this wall as they clear containment, one milestone at a time.",
+        title: "Natural Language Processing",
+        tag: "CAPABILITY",
+        body: "NLP appears as text-focused analysis: cleaning, filtering, labelling and preparing language data for responsible interpretation.",
       },
     ],
   },
@@ -161,27 +160,27 @@ export const INTERIORS: Record<DistrictId, InteriorSpec> = {
     id: "knowledge-library",
     hall: "Reading Rotunda",
     intro:
-      "The city's memory. Certifications, study notes and learning paths are archived on these data shelves.",
+      "The city's memory: verified education, continuous learning and a light glimpse of the person behind the work.",
     exhibits: [
+      {
+        title: "Verified Education",
+        tag: "EDUCATION",
+        body: "Master's in Data Science & Business Intelligence at EDC Paris Business School, and Bachelor's in Business and Management at the University of Portsmouth.",
+      },
       {
         title: "Continuous Learning",
         tag: "METHOD",
-        body: "Data work changes fast; the rotunda exists because keeping up is part of the job, not an afterthought.",
+        body: "Continuous Learning is an approved skill here. The library keeps that orientation practical: read, build, check, revise.",
       },
       {
-        title: "Certifications Shelf",
-        tag: "STATUS",
-        body: "Earned certifications are being catalogued and will be shelved here with dates and issuers — real records only.",
+        title: "Personal Texture",
+        tag: "PERSONALITY",
+        body: "Creating, developing, chess, reading and skiing sit lightly in the archive. They are personality signals, not a substitute for project proof.",
       },
       {
-        title: "Study Notes",
-        tag: "STATUS",
-        body: "Condensed notes from courses and books join the archive as they are cleaned up for public reading.",
-      },
-      {
-        title: "Learning Path",
-        tag: "METHOD",
-        body: "Fundamentals before frameworks: statistics and SQL underneath, Python throughout, and tools chosen for the problem — not the trend.",
+        title: "Public Profiles",
+        tag: "ROUTE",
+        body: "LinkedIn and Kaggle are verified public routes for the wider profile. Project claims still publish only after owner verification.",
       },
     ],
   },

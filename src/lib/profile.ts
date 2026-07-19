@@ -8,15 +8,20 @@ import type { DistrictId } from "./districts";
  *
  * Content rules (binding):
  * - Only approved facts. No invented metrics, clients, outcomes or history.
- * - External links are null until the real URLs are supplied; the UI must
- *   never render a clickable placeholder for them. Adding a real URL later
- *   is a one-line change to `PROFILE.links`.
+ * - External links must be the approved public URLs. The UI must never render
+ *   an authenticated filter URL, placeholder URL or unverified profile.
  */
 
 export interface ProfileLinks {
-  /** Real URL or null — null means "not yet available", never a fake link. */
-  github: string | null;
-  linkedin: string | null;
+  github: string;
+  linkedin: string;
+  kaggle: string;
+}
+
+export interface EducationEntry {
+  degree: string;
+  field: string;
+  institution: string;
 }
 
 export const PROFILE = {
@@ -30,17 +35,32 @@ export const PROFILE = {
     "Data Science & Business Intelligence master's student with a background in Business and Management.",
   email: "majidcamille1698@gmail.com",
   links: {
-    github: null,
-    linkedin: null,
+    github: "https://github.com/chain1698",
+    linkedin: "https://www.linkedin.com/in/majid-chemali-375305257/",
+    kaggle: "https://www.kaggle.com/majidchemali",
   } as ProfileLinks,
+  education: [
+    {
+      degree: "Master's",
+      field: "Data Science & Business Intelligence",
+      institution: "EDC Paris Business School",
+    },
+    {
+      degree: "Bachelor's",
+      field: "Business and Management",
+      institution: "University of Portsmouth",
+    },
+  ] as EducationEntry[],
   coreSkills: [
     "Python",
     "Data Analysis",
     "Business Intelligence",
     "Dashboards & Reporting",
     "Machine Learning",
+    "Natural Language Processing",
     "Continuous Learning",
   ],
+  hobbies: ["creating", "developing", "chess", "reading", "skiing"],
 } as const;
 
 /** The city premise — concise and professional; atmosphere never hides it. */
@@ -54,7 +74,7 @@ export const CITY_NARRATIVE = {
     "python-labs": "Collect & prepare — raw data is gathered, cleaned and shaped.",
     "insights-tower": "Model & forecast — analysis and machine learning turn data into insight.",
     "dashboard-district": "Visualise & report — insights become dashboards people can act on.",
-    "knowledge-library": "Learn & document — certifications and study that keep the system sharp.",
+    "knowledge-library": "Learn & document — study, curiosity and continuous learning keep the system sharp.",
     "command-hub": "Decide & deliver — where finished work ships and everything is coordinated.",
   } as Record<DistrictId, string>,
   /** Captions for the skippable entry introduction (≈6–8 s total). */
@@ -230,32 +250,28 @@ export const HUB_STATIONS: Record<HubStationId, HubStation> = {
             { label: "RESUME — /resume", href: "/resume", kind: "internal" },
             { label: "QUICK PORTFOLIO — /portfolio", href: "/portfolio", kind: "internal" },
             { label: `EMAIL — ${PROFILE.email}`, href: `mailto:${PROFILE.email}`, kind: "email" },
-            ...availableExternalLinks().map(
-              (l) => ({ label: `${l.label} ↗`, href: l.href, kind: "external" }) as const,
-            ),
+            ...availableExternalLinks().map((l) => ({
+              label: `${l.label} ↗`,
+              href: l.href,
+              kind: "external",
+            }) as const),
           ],
         },
-        // Real URLs replace this note automatically (see availableExternalLinks).
-        ...(pendingExternalLinkNote() ? [{ type: "note", text: pendingExternalLinkNote()! } as const] : []),
       ],
     },
   },
 };
 
-/** External links that actually exist (real URLs only — nulls filtered out). */
+/** External links that actually exist (approved public URLs only). */
 export function availableExternalLinks(): { label: string; href: string }[] {
-  const out: { label: string; href: string }[] = [];
-  if (PROFILE.links.github) out.push({ label: "GITHUB", href: PROFILE.links.github });
-  if (PROFILE.links.linkedin) out.push({ label: "LINKEDIN", href: PROFILE.links.linkedin });
-  return out;
+  return [
+    { label: "GITHUB", href: PROFILE.links.github },
+    { label: "LINKEDIN", href: PROFILE.links.linkedin },
+    { label: "KAGGLE", href: PROFILE.links.kaggle },
+  ];
 }
 
 /** Non-interactive status line for links that don't exist yet, or null. */
 export function pendingExternalLinkNote(): string | null {
-  const missing = [
-    !PROFILE.links.github && "GitHub",
-    !PROFILE.links.linkedin && "LinkedIn",
-  ].filter(Boolean) as string[];
-  if (missing.length === 0) return null;
-  return `${missing.join(" and ")} profile ${missing.length > 1 ? "links are" : "link is"} not yet available.`;
+  return null;
 }
