@@ -23,6 +23,7 @@ export default function SiteNav({ current }: { current: string }) {
             key={link.href}
             href={link.href}
             data-active={current === link.href}
+            aria-current={current === link.href ? "page" : undefined}
             className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.2em] text-muted"
           >
             {link.label}

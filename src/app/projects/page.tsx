@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteNav from "@/components/site/SiteNav";
-import { FEATURED_PROJECT } from "@/lib/profile";
+import { availableExternalLinks, FEATURED_PROJECT, PROFILE } from "@/lib/profile";
 
 export const metadata: Metadata = {
   title: "Projects",
-  description: "Projects from the Command Hub — featuring the TrustTorch data pipeline.",
+  description: "Projects from the Command Hub featuring the TrustTorch data pipeline.",
 };
 
 export default function ProjectsPage() {
@@ -24,22 +24,52 @@ export default function ProjectsPage() {
 
         <main className="animate-drift-up">
           <p className="mt-8 font-mono text-[11px] tracking-[0.4em] text-coral/90">
-            COMMAND HUB — PROJECT REGISTRY
+            COMMAND HUB - PROJECT REGISTRY
           </p>
           <h1 className="mt-2 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
             Projects
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-            Real project case studies deploy here as they are documented — each
-            with its context, data work and outcome. Nothing gets published as
-            filler.
+            Real project case studies deploy here as they are documented, each
+            with verified context, data work and outcome. Candidate projects
+            stay out of the public site until Majid approves the claims.
           </p>
 
-          {/* Bay 01 — the featured project, real and approved */}
+          <section className="mt-10">
+            <h2 className="font-mono text-xs tracking-[0.3em] text-muted">PUBLIC LINKS</h2>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {availableExternalLinks().map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener"
+                  className="holo-chip rounded-sm px-4 py-2 font-mono text-xs tracking-[0.16em] text-foreground"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-10">
+            <h2 className="font-mono text-xs tracking-[0.3em] text-muted">EDUCATION</h2>
+            <div className="mt-4 grid gap-3">
+              {PROFILE.education.map((entry) => (
+                <article key={`${entry.degree}-${entry.institution}`} className="holo-panel rounded-sm p-4">
+                  <h3 className="font-semibold text-foreground">
+                    {entry.degree}, {entry.field}
+                  </h3>
+                  <p className="mt-1 text-sm text-muted">{entry.institution}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
           <article className="holo-panel mt-10 rounded-sm p-6" style={{ borderLeft: "2px solid var(--coral)" }}>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <p className="font-mono text-[10px] tracking-[0.3em] text-coral/80">
-                BAY 01 — DEPLOYED
+                BAY 01 - DEPLOYED
               </p>
               <p className="font-mono text-[10px] tracking-[0.2em] text-muted">
                 {FEATURED_PROJECT.note.toUpperCase()}
@@ -47,7 +77,7 @@ export default function ProjectsPage() {
             </div>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
               {FEATURED_PROJECT.title}
-              <span className="text-muted"> — {FEATURED_PROJECT.subtitle}</span>
+              <span className="text-muted"> - {FEATURED_PROJECT.subtitle}</span>
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted">{FEATURED_PROJECT.summary}</p>
 
@@ -93,18 +123,28 @@ export default function ProjectsPage() {
                   BAY 0{slot}
                 </p>
                 <p className="mt-2 font-mono text-xs tracking-[0.15em] text-muted">
-                  RESERVED FOR DEPLOYMENT
+                  HONESTLY RESERVED
                 </p>
               </div>
             ))}
           </div>
 
-          <Link
-            href="/"
-            className="holo-chip mt-10 inline-block rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.2em] text-muted"
-          >
-            ← RETURN TO DATA CITY
-          </Link>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <a
+              href={PROFILE.links.github}
+              target="_blank"
+              rel="noopener"
+              className="rounded-sm border border-coral/60 bg-coral/10 px-5 py-2.5 font-mono text-xs tracking-[0.2em] text-coral transition hover:bg-coral/20"
+            >
+              OPEN GITHUB PROFILE
+            </a>
+            <Link
+              href="/"
+              className="holo-chip rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.2em] text-muted"
+            >
+              RETURN TO DATA CITY
+            </Link>
+          </div>
         </main>
       </div>
     </div>
