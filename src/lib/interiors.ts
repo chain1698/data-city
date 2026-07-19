@@ -1,4 +1,5 @@
 import type { DistrictId } from "./districts";
+import { PROFILE } from "./profile";
 
 /**
  * Interior content for every district. Exhibits are honest by design: they
@@ -64,7 +65,7 @@ export const INTERIORS: Record<DistrictId, InteriorSpec> = {
       {
         title: "Direct Channel",
         tag: "CONTACT",
-        body: "Want the details before they deploy? Reach the operator directly at majidcamille1698@gmail.com.",
+        body: `Want the details before they deploy? Reach the operator directly at ${PROFILE.email}.`,
       },
     ],
   },

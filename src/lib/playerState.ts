@@ -1,5 +1,23 @@
 import * as THREE from "three";
 import type { RapierRigidBody } from "@react-three/rapier";
+import { DISTRICT_MAP } from "./districts";
+import { ENTRANCE_RADIUS } from "./interiors";
+
+const SPAWN_ANGLE = DISTRICT_MAP["command-hub"].angle;
+
+/**
+ * The explorer starts at the Command Hub entrance — the narrative anchor of
+ * the city — facing the hub. Interior exits, respawns and quality-tier
+ * canvas remounts all reuse this same safe position.
+ */
+export const PLAYER_SPAWN: [number, number, number] = [
+  Math.sin(SPAWN_ANGLE) * ENTRANCE_RADIUS,
+  0.4,
+  Math.cos(SPAWN_ANGLE) * ENTRANCE_RADIUS,
+];
+
+/** Initial facing: outward toward the Command Hub. */
+export const PLAYER_SPAWN_HEADING = SPAWN_ANGLE;
 
 /**
  * Frame-rate data shared between the character, the camera rig and the dev
@@ -9,7 +27,7 @@ import type { RapierRigidBody } from "@react-three/rapier";
  */
 export const playerState = {
   /** Explorer feet position, written by PlayerCharacter every frame. */
-  position: new THREE.Vector3(0, 0.2, 9),
+  position: new THREE.Vector3(...PLAYER_SPAWN),
   /** Camera world position, written by CameraRig every frame. */
   cameraPosition: new THREE.Vector3(),
   grounded: false,
@@ -24,5 +42,3 @@ export const playerState = {
   /** Last frame delta seen by the character loop — dev diagnostics only. */
   lastDelta: 0,
 };
-
-export const PLAYER_SPAWN: [number, number, number] = [0, 0.4, 9];

@@ -4,9 +4,13 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { DISTRICTS, DISTRICT_MAP } from "@/lib/districts";
 import { INTERIORS } from "@/lib/interiors";
-import { useCityStore } from "@/lib/store";
+import { HUB_STATIONS } from "@/lib/profile";
+import { readIntroSeen, useCityStore } from "@/lib/store";
+import { movementInput } from "@/lib/useMovementInput";
 import { QUALITY_LABELS, QUALITY_ORDER } from "@/lib/quality";
 import InteriorTransition from "./InteriorTransition";
+import IntroOverlay from "./IntroOverlay";
+import ReadingPanel from "./ReadingPanel";
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -24,6 +28,9 @@ export default function Hud() {
   const interior = useCityStore((s) => s.interior);
   const nearExit = useCityStore((s) => s.nearExit);
   const requestInterior = useCityStore((s) => s.requestInterior);
+  const introActive = useCityStore((s) => s.introActive);
+  const hubNearby = useCityStore((s) => s.hubNearby);
+  const hubPanel = useCityStore((s) => s.hubPanel);
   const controlsHelpVisible = useCityStore((s) => s.controlsHelpVisible);
   const setControlsHelpVisible = useCityStore((s) => s.setControlsHelpVisible);
   const setNavTarget = useCityStore((s) => s.setNavTarget);
@@ -38,17 +45,39 @@ export default function Hud() {
   const panelId = panelDistrict ?? (controlMode === "cinematic" ? activeDistrict : null);
   const district = panelId ? DISTRICT_MAP[panelId] : null;
 
-  // E inspects a nearby district (or leaves at an interior's exit gate),
-  // F walks through the entrance, Escape closes panels / exits the interior.
+  // First visit: play the skippable introduction over the cinematic reveal.
+  useEffect(() => {
+    const store = useCityStore.getState();
+    if (store.controlMode === "cinematic" && !readIntroSeen()) store.startIntro();
+  }, []);
+
+  // E inspects / opens stations / leaves at the exit gate, F enters a
+  // district, Escape unwinds strictly: intro → reading panel → district
+  // panel → interior. Escape never exits exploration itself.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       const store = useCityStore.getState();
+
+      // Intro skip: Enter, Space or Escape (plus the visible button).
+      if (store.introActive) {
+        if (event.code === "Enter" || event.code === "Space" || event.code === "Escape") {
+          store.completeIntro();
+          // A Space skip must not double as a queued jump.
+          movementInput.jumpQueued = false;
+          event.preventDefault();
+        }
+        return;
+      }
+
       if (event.code === "KeyE") {
-        if (store.controlMode !== "player") return;
+        if (store.controlMode !== "player" || store.hubPanel) return;
         if (store.interior) {
           if (store.nearExit && !store.panelDistrict) {
             store.requestInterior(null);
+            event.preventDefault();
+          } else if (store.interior === "command-hub" && store.hubNearby) {
+            store.setHubPanel(store.hubNearby);
             event.preventDefault();
           }
         } else if (store.nearbyDistrict && !store.panelDistrict) {
@@ -56,12 +85,20 @@ export default function Hud() {
           event.preventDefault();
         }
       } else if (event.code === "KeyF") {
-        if (store.controlMode === "player" && !store.interior && store.nearbyDistrict) {
+        if (
+          store.controlMode === "player" &&
+          !store.interior &&
+          !store.hubPanel &&
+          store.nearbyDistrict
+        ) {
           store.requestInterior(store.nearbyDistrict);
           event.preventDefault();
         }
       } else if (event.code === "Escape") {
-        if (store.panelDistrict || store.activeDistrict) {
+        if (store.hubPanel) {
+          store.setHubPanel(null);
+          event.preventDefault();
+        } else if (store.panelDistrict || store.activeDistrict) {
           store.closePanel();
           event.preventDefault();
         } else if (store.interior) {
@@ -138,7 +175,7 @@ export default function Hud() {
       </header>
 
       {/* Controls guide — fades once the explorer starts moving */}
-      {controlMode === "player" && controlsHelpVisible && !interior && (
+      {controlMode === "player" && controlsHelpVisible && !interior && !introActive && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
           <div className="holo-panel rounded-sm px-6 py-3 text-center">
             <p className="font-mono text-[11px] tracking-[0.25em] text-cyan">
@@ -177,8 +214,20 @@ export default function Hud() {
         </div>
       )}
 
+      {/* Proximity prompt — Command Hub station */}
+      {interior === "command-hub" && hubNearby && !nearExit && !hubPanel && (
+        <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
+          <p
+            className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
+            style={{ color: DISTRICT_MAP["command-hub"].accent }}
+          >
+            E — OPEN · {HUB_STATIONS[hubNearby].spatialTitle.toUpperCase()}
+          </p>
+        </div>
+      )}
+
       {/* Proximity prompt — district entrance (plaza) */}
-      {controlMode === "player" && !interior && nearby && !panelId && (
+      {controlMode === "player" && !interior && !introActive && nearby && !panelId && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
           <p
             className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
@@ -261,8 +310,8 @@ export default function Hud() {
         </aside>
       )}
 
-      {/* District navigation — plaza only */}
-      {!interior && (
+      {/* District navigation — plaza only, after the intro */}
+      {!interior && !introActive && (
       <nav className="animate-drift-up pointer-events-auto absolute inset-x-0 bottom-4 flex flex-wrap items-center justify-center gap-2 px-4 sm:bottom-6">
         <button
           type="button"
@@ -291,14 +340,18 @@ export default function Hud() {
       )}
 
       {/* Hint */}
-      <p className="absolute bottom-20 left-6 hidden font-mono text-[10px] tracking-[0.2em] text-muted/60 lg:block">
-        {interior
-          ? "EXPLORE THE EXHIBITS · E AT THE GATE OR ESC TO LEAVE"
-          : controlMode === "player"
-            ? "CHIPS SET A NAV MARKER · WALK TO A DISTRICT AND PRESS E"
-            : "CINEMATIC VIEW · CONTROL RETURNS IN A MOMENT"}
-      </p>
+      {!introActive && (
+        <p className="absolute bottom-20 left-6 hidden font-mono text-[10px] tracking-[0.2em] text-muted/60 lg:block">
+          {interior
+            ? "EXPLORE THE STATIONS · E AT THE GATE OR ESC TO LEAVE"
+            : controlMode === "player"
+              ? "CHIPS SET A NAV MARKER · WALK TO A DISTRICT AND PRESS E"
+              : "CINEMATIC VIEW · CONTROL RETURNS IN A MOMENT"}
+        </p>
+      )}
 
+      <ReadingPanel />
+      <IntroOverlay />
       <InteriorTransition />
     </div>
   );

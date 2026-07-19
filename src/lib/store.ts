@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { DistrictId } from "./districts";
+import type { HubStationId } from "./profile";
 import type { QualitySetting, QualityTier } from "./quality";
 
 export type AppMode =
@@ -21,6 +22,7 @@ export type AppMode =
 export type ControlMode = "cinematic" | "player";
 
 const QUALITY_STORAGE_KEY = "data-city-quality";
+const INTRO_STORAGE_KEY = "data-city-intro-seen";
 
 interface CityState {
   mode: AppMode;
@@ -42,6 +44,12 @@ interface CityState {
   interiorTransition: { target: DistrictId | null } | null;
   /** True while the explorer stands at an interior's exit gate. */
   nearExit: boolean;
+  /** True while the skippable entry introduction captions are playing. */
+  introActive: boolean;
+  /** Command Hub station the explorer is standing at (interior only). */
+  hubNearby: HubStationId | null;
+  /** Command Hub reading panel currently open — movement pauses while set. */
+  hubPanel: HubStationId | null;
   controlsHelpVisible: boolean;
   quality: QualitySetting;
   /** Tier used when quality is "auto"; degraded by the performance monitor. */
@@ -62,6 +70,12 @@ interface CityState {
   /** Clear the transition once the fade back in has finished. */
   endInteriorTransition: () => void;
   setNearExit: (nearExit: boolean) => void;
+  /** Begin the entry introduction (cinematic mode only, first visit). */
+  startIntro: () => void;
+  /** Finish or skip the intro: persist seen, hand control to the explorer. */
+  completeIntro: () => void;
+  setHubNearby: (station: HubStationId | null) => void;
+  setHubPanel: (station: HubStationId | null) => void;
   setControlsHelpVisible: (visible: boolean) => void;
   /** Cinematic focus flight to a district, with its panel open. */
   focusDistrict: (district: DistrictId) => void;
@@ -85,6 +99,9 @@ export const useCityStore = create<CityState>((set) => ({
   interior: null,
   interiorTransition: null,
   nearExit: false,
+  introActive: false,
+  hubNearby: null,
+  hubPanel: null,
   controlsHelpVisible: true,
   quality: "auto",
   autoTier: "high",
@@ -103,6 +120,9 @@ export const useCityStore = create<CityState>((set) => ({
       interior: null,
       interiorTransition: null,
       nearExit: false,
+      introActive: false,
+      hubNearby: null,
+      hubPanel: null,
       controlsHelpVisible: true,
     }),
   setControlMode: (controlMode) => set({ controlMode }),
@@ -129,16 +149,35 @@ export const useCityStore = create<CityState>((set) => ({
             panelDistrict: null,
             nearbyDistrict: null,
             nearExit: false,
+            hubNearby: null,
+            hubPanel: null,
           }
         : {},
     ),
   endInteriorTransition: () => set({ interiorTransition: null }),
   setNearExit: (nearExit) => set({ nearExit }),
+  startIntro: () =>
+    set((state) =>
+      // Only meaningful during the cinematic reveal on a first visit.
+      state.controlMode === "cinematic" && !state.activeDistrict ? { introActive: true } : {},
+    ),
+  completeIntro: () => {
+    markIntroSeen();
+    set((state) => ({
+      introActive: false,
+      // Hand control to the explorer unless a cinematic focus is in flight.
+      ...(state.controlMode === "cinematic" && !state.activeDistrict
+        ? { controlMode: "player" as const }
+        : {}),
+    }));
+  },
+  setHubNearby: (station) => set({ hubNearby: station }),
+  setHubPanel: (station) => set({ hubPanel: station }),
   setControlsHelpVisible: (visible) => set({ controlsHelpVisible: visible }),
   focusDistrict: (district) =>
     set((state) =>
-      // Cinematic focus flights only exist out in the plaza.
-      state.interior || state.interiorTransition
+      // Cinematic focus flights only exist out in the plaza, after the intro.
+      state.interior || state.interiorTransition || state.introActive
         ? {}
         : {
             controlMode: "cinematic",
@@ -171,6 +210,23 @@ export const useCityStore = create<CityState>((set) => ({
   setReducedMotion: (reduced) => set({ reducedMotion: reduced }),
   setCanvasReady: (ready) => set({ canvasReady: ready }),
 }));
+
+export function readIntroSeen(): boolean {
+  try {
+    return window.localStorage.getItem(INTRO_STORAGE_KEY) === "1";
+  } catch {
+    // Storage unavailable — treat as unseen; the intro stays skippable anyway.
+    return false;
+  }
+}
+
+function markIntroSeen(): void {
+  try {
+    window.localStorage.setItem(INTRO_STORAGE_KEY, "1");
+  } catch {
+    // Storage unavailable — the intro may replay next visit; acceptable.
+  }
+}
 
 export function readStoredQuality(): QualitySetting | null {
   try {

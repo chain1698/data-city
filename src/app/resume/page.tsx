@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteNav from "@/components/site/SiteNav";
+import { PROFILE } from "@/lib/profile";
 
 export const metadata: Metadata = {
   title: "Resume",
@@ -38,7 +39,7 @@ export default function ResumePage() {
             <p className="font-mono text-xs tracking-[0.3em] text-muted">DIRECT CHANNEL</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <a
-                href="mailto:majidcamille1698@gmail.com"
+                href={`mailto:${PROFILE.email}`}
                 className="rounded-sm border border-violet/60 bg-violet/10 px-5 py-2.5 font-mono text-xs tracking-[0.2em] text-violet transition hover:bg-violet/20"
               >
                 REQUEST RESUME BY EMAIL

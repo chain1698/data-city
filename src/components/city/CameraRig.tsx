@@ -6,7 +6,7 @@ import { useRapier } from "@react-three/rapier";
 import type Rapier from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { DISTRICT_MAP, INTRO_POSE, OVERVIEW_POSE } from "@/lib/districts";
-import { playerState } from "@/lib/playerState";
+import { PLAYER_SPAWN_HEADING, playerState } from "@/lib/playerState";
 import { useCityStore } from "@/lib/store";
 
 const _desiredPos = new THREE.Vector3();
@@ -38,7 +38,8 @@ export default function CameraRig() {
   const gl = useThree((s) => s.gl);
   const { world, rapier } = useRapier();
 
-  const orbit = useRef({ yaw: 0, pitch: 0.36, dist: 7.5 });
+  // Start behind the spawned explorer, looking toward the Command Hub.
+  const orbit = useRef({ yaw: PLAYER_SPAWN_HEADING + Math.PI, pitch: 0.36, dist: 7.5 });
   const current = useRef({
     pos: new THREE.Vector3(...INTRO_POSE.position),
     tgt: new THREE.Vector3(...INTRO_POSE.target),
@@ -56,7 +57,7 @@ export default function CameraRig() {
       const s = useCityStore.getState();
       // Camera control is released whenever an HTML panel is open or the
       // cinematic rig owns the view.
-      if (s.controlMode !== "player" || s.panelDistrict || s.activeDistrict) return;
+      if (s.controlMode !== "player" || s.panelDistrict || s.activeDistrict || s.hubPanel) return;
       drag.on = true;
       drag.x = event.clientX;
       drag.y = event.clientY;

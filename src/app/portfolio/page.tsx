@@ -2,21 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SiteNav from "@/components/site/SiteNav";
 import { DISTRICTS } from "@/lib/districts";
+import { PROFILE } from "@/lib/profile";
 
 export const metadata: Metadata = {
   title: "Quick Portfolio",
   description:
     "The fast, no-3D overview of Majid's data work — for recruiters and anyone short on time.",
 };
-
-const FOCUS_AREAS = [
-  "Python",
-  "Data Analysis",
-  "Business Intelligence",
-  "Dashboards & Reporting",
-  "Machine Learning",
-  "Continuous Learning",
-];
 
 export default function PortfolioPage() {
   return (
@@ -37,18 +29,18 @@ export default function PortfolioPage() {
             QUICK PORTFOLIO — THE DIRECT ROUTE
           </p>
           <h1 className="mt-2 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-            Majid · DataWithMajid
+            {PROFILE.name} · DataWithMajid
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-            I work with data — turning raw numbers into analysis, dashboards and
-            models. Data City is my portfolio built as an explorable world; this
-            page is the fast lane for visitors who just need the essentials.
+            {PROFILE.intro} Data City is his portfolio built as an explorable
+            world; this page is the fast lane for visitors who just need the
+            essentials.
           </p>
 
           <section className="mt-10">
             <h2 className="font-mono text-xs tracking-[0.3em] text-muted">FOCUS AREAS</h2>
             <div className="mt-4 flex flex-wrap gap-2">
-              {FOCUS_AREAS.map((area) => (
+              {PROFILE.coreSkills.map((area) => (
                 <span
                   key={area}
                   className="holo-chip rounded-sm px-4 py-2 text-sm text-foreground"
@@ -85,7 +77,7 @@ export default function PortfolioPage() {
             </p>
             <div className="mt-5 flex flex-wrap gap-3">
               <a
-                href="mailto:majidcamille1698@gmail.com"
+                href={`mailto:${PROFILE.email}`}
                 className="rounded-sm border border-cyan/60 bg-cyan/10 px-5 py-2.5 font-mono text-xs tracking-[0.2em] text-cyan transition hover:bg-cyan/20"
               >
                 CONTACT ME

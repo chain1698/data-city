@@ -27,19 +27,22 @@ export default function CityScene({ tier }: { tier: QualityTier }) {
   const preset = QUALITY_PRESETS[tier];
   const controlMode = useCityStore((s) => s.controlMode);
   const interior = useCityStore((s) => s.interior);
+  const introActive = useCityStore((s) => s.introActive);
 
-  // Cinematic reveal → third-person handoff. If the visitor cinematically
-  // focuses a district in the meantime, the handoff waits for "resume".
+  // Cinematic reveal → third-person handoff. While the narrative intro is
+  // playing, IntroOverlay owns the handoff (completeIntro); this timer only
+  // covers returning visitors who see no captions. If the visitor
+  // cinematically focuses a district in the meantime, the handoff waits.
   useEffect(() => {
-    if (controlMode !== "cinematic") return;
+    if (controlMode !== "cinematic" || introActive) return;
     const timer = window.setTimeout(() => {
       const store = useCityStore.getState();
-      if (store.controlMode === "cinematic" && !store.activeDistrict) {
+      if (store.controlMode === "cinematic" && !store.activeDistrict && !store.introActive) {
         store.setControlMode("player");
       }
     }, INTRO_HANDOFF_MS);
     return () => window.clearTimeout(timer);
-  }, [controlMode]);
+  }, [controlMode, introActive]);
 
   return (
     <>

@@ -7,7 +7,7 @@ import type Rapier from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { DISTRICTS, DISTRICT_MAP } from "@/lib/districts";
 import { ENTRANCE_RADIUS, INTERIOR_SPAWN } from "@/lib/interiors";
-import { PLAYER_SPAWN, playerState } from "@/lib/playerState";
+import { PLAYER_SPAWN, PLAYER_SPAWN_HEADING, playerState } from "@/lib/playerState";
 import { useCityStore } from "@/lib/store";
 import { movementInput, useMovementInput } from "@/lib/useMovementInput";
 
@@ -126,7 +126,7 @@ export default function PlayerCharacter() {
   const interior = useCityStore((s) => s.interior);
 
   // Animation + heading state lives in refs — never in React state.
-  const anim = useRef({ phase: 0, heading: Math.PI, wasMoving: false });
+  const anim = useRef({ phase: 0, heading: PLAYER_SPAWN_HEADING, wasMoving: false });
   const groundRayRef = useRef<Rapier.Ray | null>(null);
   const prevInterior = useRef<typeof interior>(null);
 
@@ -205,6 +205,9 @@ export default function PlayerCharacter() {
           interior: s.interior,
           transitioning: s.interiorTransition !== null,
           nearExit: s.nearExit,
+          introActive: s.introActive,
+          hubNearby: s.hubNearby,
+          hubPanel: s.hubPanel,
         };
       },
     };
@@ -244,8 +247,9 @@ export default function PlayerCharacter() {
     const store = useCityStore.getState();
     const vel = body.linvel();
 
-    // Movement is only accepted in player mode; otherwise decelerate to rest.
-    const active = store.controlMode === "player";
+    // Movement is only accepted in player mode and pauses while a reading
+    // panel (cursor interface) is open; otherwise decelerate to rest.
+    const active = store.controlMode === "player" && !store.hubPanel && !store.introActive;
     const f = active ? Number(movementInput.forward) - Number(movementInput.back) : 0;
     const r = active ? Number(movementInput.right) - Number(movementInput.left) : 0;
 
@@ -338,7 +342,7 @@ export default function PlayerCharacter() {
       angularDamping={1}
     >
       <CapsuleCollider args={[0.55, 0.33]} position={[0, 0.9, 0]} friction={0.15} />
-      <group ref={visualRef} rotation-y={Math.PI}>
+      <group ref={visualRef} rotation-y={PLAYER_SPAWN_HEADING}>
         <ExplorerMesh armL={armL} armR={armR} legL={legL} legR={legR} />
       </group>
     </RigidBody>

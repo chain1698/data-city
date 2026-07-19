@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import SiteNav from "@/components/site/SiteNav";
+import { FEATURED_PROJECT } from "@/lib/profile";
 
 export const metadata: Metadata = {
   title: "Projects",
-  description: "Projects from the Command Hub — currently being documented.",
+  description: "Projects from the Command Hub — featuring the TrustTorch data pipeline.",
 };
 
 export default function ProjectsPage() {
@@ -29,16 +30,64 @@ export default function ProjectsPage() {
             Projects
           </h1>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-            Real project case studies are being documented and will deploy here
-            with a dedicated milestone — each with its context, data work and
-            outcome. Nothing gets published as filler.
+            Real project case studies deploy here as they are documented — each
+            with its context, data work and outcome. Nothing gets published as
+            filler.
           </p>
 
-          <div className="mt-10 grid gap-4 sm:grid-cols-3">
-            {[1, 2, 3].map((slot) => (
+          {/* Bay 01 — the featured project, real and approved */}
+          <article className="holo-panel mt-10 rounded-sm p-6" style={{ borderLeft: "2px solid var(--coral)" }}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="font-mono text-[10px] tracking-[0.3em] text-coral/80">
+                BAY 01 — DEPLOYED
+              </p>
+              <p className="font-mono text-[10px] tracking-[0.2em] text-muted">
+                {FEATURED_PROJECT.note.toUpperCase()}
+              </p>
+            </div>
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight text-foreground">
+              {FEATURED_PROJECT.title}
+              <span className="text-muted"> — {FEATURED_PROJECT.subtitle}</span>
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-muted">{FEATURED_PROJECT.summary}</p>
+
+            <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {FEATURED_PROJECT.stats.map((stat) => (
+                <div key={stat.label} className="rounded-sm border border-line px-3 py-2">
+                  <dt className="font-mono text-[9px] tracking-[0.2em] text-muted">
+                    {stat.label.toUpperCase()}
+                  </dt>
+                  <dd className="mt-1 text-lg font-semibold text-coral">{stat.value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <p className="mt-4 text-sm leading-relaxed text-muted">
+              {FEATURED_PROJECT.exclusionDetail} Sources: {FEATURED_PROJECT.sources}
+            </p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">{FEATURED_PROJECT.validation}</p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {FEATURED_PROJECT.methods.map((method) => (
+                <span
+                  key={method}
+                  className="holo-chip rounded-sm px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] text-muted"
+                >
+                  {method.toUpperCase()}
+                </span>
+              ))}
+            </div>
+
+            <p className="mt-4 border-t border-line pt-4 text-sm leading-relaxed text-foreground/90">
+              {FEATURED_PROJECT.outcome}
+            </p>
+          </article>
+
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            {[2, 3].map((slot) => (
               <div
                 key={slot}
-                className="holo-panel flex min-h-40 flex-col items-center justify-center rounded-sm border-dashed p-6 text-center"
+                className="holo-panel flex min-h-32 flex-col items-center justify-center rounded-sm border-dashed p-6 text-center"
               >
                 <p className="font-mono text-[10px] tracking-[0.3em] text-coral/80">
                   BAY 0{slot}
