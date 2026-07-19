@@ -58,7 +58,7 @@ export const DISTRICTS: District[] = [
     name: "Command Hub",
     role: "Projects & deployment headquarters",
     description:
-      "The operational core of Data City. Every shipped project, pipeline and deployment is coordinated from this hexagonal control complex. Interior access opens in a later milestone.",
+      "The operational core of Data City. Every shipped project, pipeline and deployment is coordinated from this hexagonal control complex. Step inside to visit the operations floor.",
     accent: "#ff6a5f",
     angleDeg: 36,
     focusHeight: 7,

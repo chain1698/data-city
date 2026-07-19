@@ -120,6 +120,16 @@ body {
   backdrop-filter: blur(6px);
 }
 
+/* Interior exhibit hologram: like a district label, but sized for prose. */
+.exhibit-panel {
+  pointer-events: none;
+  width: 17rem;
+  border: 1px solid color-mix(in srgb, var(--label-accent, var(--cyan)) 50%, transparent);
+  background: rgba(6, 10, 19, 0.72);
+  box-shadow: 0 0 26px -8px var(--label-accent, var(--cyan));
+  backdrop-filter: blur(6px);
+}
+
 .district-label::before {
   content: "";
   position: absolute;

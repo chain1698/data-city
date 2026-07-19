@@ -102,9 +102,18 @@ export default function CameraRig() {
     let posK = 1.6;
     let tgtK = 1.6;
 
+    let snap = false;
     if (controlMode === "player") {
       const p = playerState.position;
       const o = orbit.current;
+      // A teleport (interior enter/exit) re-aims the orbit and skips damping
+      // for one frame so the camera never sweeps across the world.
+      if (playerState.snapYaw !== null) {
+        o.yaw = playerState.snapYaw;
+        o.pitch = 0.36;
+        playerState.snapYaw = null;
+        snap = true;
+      }
       _head.set(p.x, p.y + 1.55, p.z);
       _offset.set(
         Math.sin(o.yaw) * Math.cos(o.pitch),
@@ -164,9 +173,14 @@ export default function CameraRig() {
       _desiredPos.y += pointer.y * 1.5;
     }
 
-    // Frame-rate independent damping.
-    current.current.pos.lerp(_desiredPos, 1 - Math.exp(-delta * posK));
-    current.current.tgt.lerp(_desiredTgt, 1 - Math.exp(-delta * tgtK));
+    // Frame-rate independent damping (bypassed for one frame on teleport).
+    if (snap) {
+      current.current.pos.copy(_desiredPos);
+      current.current.tgt.copy(_desiredTgt);
+    } else {
+      current.current.pos.lerp(_desiredPos, 1 - Math.exp(-delta * posK));
+      current.current.tgt.lerp(_desiredTgt, 1 - Math.exp(-delta * tgtK));
+    }
     camera.position.copy(current.current.pos);
     camera.lookAt(current.current.tgt);
     playerState.cameraPosition.copy(camera.position);

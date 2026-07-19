@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { DISTRICTS, DISTRICT_MAP } from "@/lib/districts";
+import { INTERIORS } from "@/lib/interiors";
 import { useCityStore } from "@/lib/store";
 import { QUALITY_LABELS, QUALITY_ORDER } from "@/lib/quality";
+import InteriorTransition from "./InteriorTransition";
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -19,6 +21,9 @@ export default function Hud() {
   const panelDistrict = useCityStore((s) => s.panelDistrict);
   const nearbyDistrict = useCityStore((s) => s.nearbyDistrict);
   const navTarget = useCityStore((s) => s.navTarget);
+  const interior = useCityStore((s) => s.interior);
+  const nearExit = useCityStore((s) => s.nearExit);
+  const requestInterior = useCityStore((s) => s.requestInterior);
   const controlsHelpVisible = useCityStore((s) => s.controlsHelpVisible);
   const setControlsHelpVisible = useCityStore((s) => s.setControlsHelpVisible);
   const setNavTarget = useCityStore((s) => s.setNavTarget);
@@ -33,23 +38,34 @@ export default function Hud() {
   const panelId = panelDistrict ?? (controlMode === "cinematic" ? activeDistrict : null);
   const district = panelId ? DISTRICT_MAP[panelId] : null;
 
-  // E to inspect a nearby district, Escape to close panels / end focus.
+  // E inspects a nearby district (or leaves at an interior's exit gate),
+  // F walks through the entrance, Escape closes panels / exits the interior.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       const store = useCityStore.getState();
       if (event.code === "KeyE") {
-        if (
-          store.controlMode === "player" &&
-          store.nearbyDistrict &&
-          !store.panelDistrict
-        ) {
+        if (store.controlMode !== "player") return;
+        if (store.interior) {
+          if (store.nearExit && !store.panelDistrict) {
+            store.requestInterior(null);
+            event.preventDefault();
+          }
+        } else if (store.nearbyDistrict && !store.panelDistrict) {
           store.setPanelDistrict(store.nearbyDistrict);
+          event.preventDefault();
+        }
+      } else if (event.code === "KeyF") {
+        if (store.controlMode === "player" && !store.interior && store.nearbyDistrict) {
+          store.requestInterior(store.nearbyDistrict);
           event.preventDefault();
         }
       } else if (event.code === "Escape") {
         if (store.panelDistrict || store.activeDistrict) {
           store.closePanel();
+          event.preventDefault();
+        } else if (store.interior) {
+          store.requestInterior(null);
           event.preventDefault();
         }
       }
@@ -73,6 +89,8 @@ export default function Hud() {
   };
 
   const nearby = nearbyDistrict ? DISTRICT_MAP[nearbyDistrict] : null;
+  const insideDistrict = interior ? DISTRICT_MAP[interior] : null;
+  const insideSpec = interior ? INTERIORS[interior] : null;
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
@@ -120,27 +138,65 @@ export default function Hud() {
       </header>
 
       {/* Controls guide — fades once the explorer starts moving */}
-      {controlMode === "player" && controlsHelpVisible && (
+      {controlMode === "player" && controlsHelpVisible && !interior && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 top-24 flex justify-center px-4">
           <div className="holo-panel rounded-sm px-6 py-3 text-center">
             <p className="font-mono text-[11px] tracking-[0.25em] text-cyan">
               WASD MOVE · SHIFT SPRINT · SPACE JUMP · MOUSE LOOK
             </p>
             <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-muted">
-              E INSPECT DISTRICT · ESC CLOSE · WHEEL ZOOM
+              E INSPECT · F ENTER DISTRICT · ESC CLOSE · WHEEL ZOOM
             </p>
           </div>
         </div>
       )}
 
-      {/* Proximity prompt */}
-      {controlMode === "player" && nearby && !panelId && (
+      {/* Interior banner — sits where the district chips live outdoors */}
+      {insideDistrict && insideSpec && (
+        <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-4">
+          <div className="holo-panel rounded-sm px-6 py-3 text-center">
+            <p
+              className="font-mono text-[10px] tracking-[0.3em]"
+              style={{ color: insideDistrict.accent }}
+            >
+              INSIDE — {insideDistrict.name.toUpperCase()} · {insideSpec.hall.toUpperCase()}
+            </p>
+            <p className="mt-1 font-mono text-[10px] tracking-[0.2em] text-muted">
+              WALK TO THE GLOWING GATE AND PRESS E TO LEAVE
+            </p>
+            {insideSpec.route && insideSpec.routeLabel && (
+              <Link
+                href={insideSpec.route}
+                className="holo-chip pointer-events-auto mt-2 inline-block rounded-sm px-4 py-1.5 font-mono text-[10px] tracking-[0.18em]"
+                style={{ color: insideDistrict.accent }}
+              >
+                {insideSpec.routeLabel} ↗
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Proximity prompt — district entrance (plaza) */}
+      {controlMode === "player" && !interior && nearby && !panelId && (
         <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
           <p
             className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
             style={{ color: nearby.accent }}
           >
-            E — INSPECT DISTRICT · {nearby.name.toUpperCase()}
+            E — INSPECT · F — ENTER · {nearby.name.toUpperCase()}
+          </p>
+        </div>
+      )}
+
+      {/* Proximity prompt — interior exit gate */}
+      {interior && nearExit && insideDistrict && (
+        <div className="animate-drift-up pointer-events-none absolute inset-x-0 bottom-24 flex justify-center px-4">
+          <p
+            className="holo-panel rounded-sm px-5 py-2.5 font-mono text-xs tracking-[0.25em]"
+            style={{ color: insideDistrict.accent }}
+          >
+            E — EXIT TO PLAZA
           </p>
         </div>
       )}
@@ -183,25 +239,30 @@ export default function Hud() {
                 RESUME EXPLORATION
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={() => focusDistrict(district.id)}
-                className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-muted"
-              >
-                FOCUS DISTRICT
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => requestInterior(district.id)}
+                  className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em]"
+                  style={{ color: district.accent }}
+                >
+                  ENTER DISTRICT
+                </button>
+                <button
+                  type="button"
+                  onClick={() => focusDistrict(district.id)}
+                  className="holo-chip rounded-sm px-4 py-2 font-mono text-[10px] tracking-[0.18em] text-muted"
+                >
+                  FOCUS DISTRICT
+                </button>
+              </>
             )}
           </div>
-          <p
-            className="mt-3 font-mono text-[10px] tracking-[0.15em]"
-            style={{ color: district.accent }}
-          >
-            INTERIOR ACCESS — NEXT MILESTONE
-          </p>
         </aside>
       )}
 
-      {/* District navigation */}
+      {/* District navigation — plaza only */}
+      {!interior && (
       <nav className="animate-drift-up pointer-events-auto absolute inset-x-0 bottom-4 flex flex-wrap items-center justify-center gap-2 px-4 sm:bottom-6">
         <button
           type="button"
@@ -227,13 +288,18 @@ export default function Hud() {
           </button>
         ))}
       </nav>
+      )}
 
       {/* Hint */}
       <p className="absolute bottom-20 left-6 hidden font-mono text-[10px] tracking-[0.2em] text-muted/60 lg:block">
-        {controlMode === "player"
-          ? "CHIPS SET A NAV MARKER · WALK TO A DISTRICT AND PRESS E"
-          : "CINEMATIC VIEW · CONTROL RETURNS IN A MOMENT"}
+        {interior
+          ? "EXPLORE THE EXHIBITS · E AT THE GATE OR ESC TO LEAVE"
+          : controlMode === "player"
+            ? "CHIPS SET A NAV MARKER · WALK TO A DISTRICT AND PRESS E"
+            : "CINEMATIC VIEW · CONTROL RETURNS IN A MOMENT"}
       </p>
+
+      <InteriorTransition />
     </div>
   );
 }

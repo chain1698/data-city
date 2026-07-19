@@ -15,6 +15,7 @@ export default function DevStatus({ caps }: { caps: Capabilities | null }) {
   const controlMode = useCityStore((s) => s.controlMode);
   const nearbyDistrict = useCityStore((s) => s.nearbyDistrict);
   const navTarget = useCityStore((s) => s.navTarget);
+  const interior = useCityStore((s) => s.interior);
   const quality = useCityStore((s) => s.quality);
   const autoTier = useCityStore((s) => s.autoTier);
   const canvasReady = useCityStore((s) => s.canvasReady);
@@ -36,6 +37,7 @@ export default function DevStatus({ caps }: { caps: Capabilities | null }) {
     ["grounded", mode === "city" ? (grounded ? "yes" : "no") : "-"],
     ["near", nearbyDistrict ?? "-"],
     ["target", navTarget ?? "-"],
+    ["interior", interior ?? "-"],
     ["tier", resolveTier(quality, autoTier)],
   ];
 

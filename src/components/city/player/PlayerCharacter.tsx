@@ -5,7 +5,8 @@ import { useFrame } from "@react-three/fiber";
 import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from "@react-three/rapier";
 import type Rapier from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import { DISTRICTS } from "@/lib/districts";
+import { DISTRICTS, DISTRICT_MAP } from "@/lib/districts";
+import { ENTRANCE_RADIUS, INTERIOR_SPAWN } from "@/lib/interiors";
 import { PLAYER_SPAWN, playerState } from "@/lib/playerState";
 import { useCityStore } from "@/lib/store";
 import { movementInput, useMovementInput } from "@/lib/useMovementInput";
@@ -122,10 +123,12 @@ export default function PlayerCharacter() {
   const legR = useRef<THREE.Group>(null);
   useMovementInput();
   const { world, rapier } = useRapier();
+  const interior = useCityStore((s) => s.interior);
 
   // Animation + heading state lives in refs — never in React state.
   const anim = useRef({ phase: 0, heading: Math.PI, wasMoving: false });
   const groundRayRef = useRef<Rapier.Ray | null>(null);
+  const prevInterior = useRef<typeof interior>(null);
 
   useEffect(() => {
     playerState.body = bodyRef.current;
@@ -134,11 +137,51 @@ export default function PlayerCharacter() {
     };
   }, []);
 
+  // Teleport on interior enter/exit. Runs while the fade overlay is opaque.
+  useEffect(() => {
+    const body = bodyRef.current;
+    const prev = prevInterior.current;
+    prevInterior.current = interior;
+    if (!body || interior === prev) return;
+
+    let spawn: [number, number, number];
+    let facing: number;
+    if (interior) {
+      // Entering: just inside the gate, facing the exhibits at the centre.
+      spawn = INTERIOR_SPAWN;
+      facing = Math.PI;
+    } else if (prev) {
+      // Leaving: on the plaza in front of the district, facing the Data Core.
+      const district = DISTRICT_MAP[prev];
+      spawn = [
+        Math.sin(district.angle) * ENTRANCE_RADIUS,
+        0.6,
+        Math.cos(district.angle) * ENTRANCE_RADIUS,
+      ];
+      facing = district.angle + Math.PI;
+    } else {
+      return;
+    }
+
+    body.setTranslation({ x: spawn[0], y: spawn[1], z: spawn[2] }, true);
+    body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    playerState.position.set(spawn[0], spawn[1], spawn[2]);
+    anim.current.heading = facing;
+    if (visualRef.current) visualRef.current.rotation.y = facing;
+    // Camera: sit behind the new facing direction and snap there.
+    playerState.snapYaw = facing + Math.PI;
+  }, [interior]);
+
   // Dev-only automation/debug handle, consumed by the browser test driver.
   useEffect(() => {
     if (process.env.NODE_ENV !== "development") return;
     const host = window as unknown as { __DC_DEBUG?: unknown };
     host.__DC_DEBUG = {
+      input: () => ({ ...movementInput }),
+      vel: () => {
+        const v = playerState.body?.linvel();
+        return v ? { x: v.x, y: v.y, z: v.z, delta: playerState.lastDelta } : null;
+      },
       player: () => ({
         x: playerState.position.x,
         y: playerState.position.y,
@@ -159,6 +202,9 @@ export default function PlayerCharacter() {
           panelDistrict: s.panelDistrict,
           activeDistrict: s.activeDistrict,
           navTarget: s.navTarget,
+          interior: s.interior,
+          transitioning: s.interiorTransition !== null,
+          nearExit: s.nearExit,
         };
       },
     };
@@ -170,6 +216,7 @@ export default function PlayerCharacter() {
   useFrame(({ camera }, delta) => {
     const body = bodyRef.current;
     if (!body) return;
+    playerState.lastDelta = delta;
 
     const t = body.translation();
 
@@ -257,19 +304,22 @@ export default function PlayerCharacter() {
     }
 
     // ---- Rare store updates (only on change) ----
-    let nearestId: (typeof DISTRICTS)[number]["id"] | null = null;
-    let nearestDist = DISTRICT_NEAR_RADIUS;
-    for (const district of DISTRICTS) {
-      const dx = district.position[0] - t.x;
-      const dz = district.position[2] - t.z;
-      const d = Math.hypot(dx, dz);
-      if (d < nearestDist) {
-        nearestId = district.id;
-        nearestDist = d;
+    // District proximity only means anything out on the plaza.
+    if (!store.interior) {
+      let nearestId: (typeof DISTRICTS)[number]["id"] | null = null;
+      let nearestDist = DISTRICT_NEAR_RADIUS;
+      for (const district of DISTRICTS) {
+        const dx = district.position[0] - t.x;
+        const dz = district.position[2] - t.z;
+        const d = Math.hypot(dx, dz);
+        if (d < nearestDist) {
+          nearestId = district.id;
+          nearestDist = d;
+        }
       }
+      if (store.nearbyDistrict !== nearestId) store.setNearbyDistrict(nearestId);
+      if (store.navTarget && store.navTarget === nearestId) store.setNavTarget(null);
     }
-    if (store.nearbyDistrict !== nearestId) store.setNearbyDistrict(nearestId);
-    if (store.navTarget && store.navTarget === nearestId) store.setNavTarget(null);
 
     const movingNow = speedRatio > 0.12 && active;
     if (movingNow && !a.wasMoving && store.controlsHelpVisible) {

@@ -33,6 +33,15 @@ interface CityState {
   nearbyDistrict: DistrictId | null;
   /** District marked as the current navigation objective. */
   navTarget: DistrictId | null;
+  /** District interior the explorer is currently inside. */
+  interior: DistrictId | null;
+  /**
+   * Pending fade transition. `target` is the interior being entered, or null
+   * when returning to the plaza. The fade overlay drives commit/end.
+   */
+  interiorTransition: { target: DistrictId | null } | null;
+  /** True while the explorer stands at an interior's exit gate. */
+  nearExit: boolean;
   controlsHelpVisible: boolean;
   quality: QualitySetting;
   /** Tier used when quality is "auto"; degraded by the performance monitor. */
@@ -46,6 +55,13 @@ interface CityState {
   setPanelDistrict: (district: DistrictId | null) => void;
   setNearbyDistrict: (district: DistrictId | null) => void;
   setNavTarget: (district: DistrictId | null) => void;
+  /** Start the fade into a district interior (or back to the plaza if null). */
+  requestInterior: (target: DistrictId | null) => void;
+  /** Swap the world while the fade overlay is fully opaque. */
+  commitInterior: () => void;
+  /** Clear the transition once the fade back in has finished. */
+  endInteriorTransition: () => void;
+  setNearExit: (nearExit: boolean) => void;
   setControlsHelpVisible: (visible: boolean) => void;
   /** Cinematic focus flight to a district, with its panel open. */
   focusDistrict: (district: DistrictId) => void;
@@ -66,6 +82,9 @@ export const useCityStore = create<CityState>((set) => ({
   panelDistrict: null,
   nearbyDistrict: null,
   navTarget: null,
+  interior: null,
+  interiorTransition: null,
+  nearExit: false,
   controlsHelpVisible: true,
   quality: "auto",
   autoTier: "high",
@@ -81,6 +100,9 @@ export const useCityStore = create<CityState>((set) => ({
       panelDistrict: null,
       nearbyDistrict: null,
       navTarget: null,
+      interior: null,
+      interiorTransition: null,
+      nearExit: false,
       controlsHelpVisible: true,
     }),
   setControlMode: (controlMode) => set({ controlMode }),
@@ -88,14 +110,43 @@ export const useCityStore = create<CityState>((set) => ({
   setPanelDistrict: (district) => set({ panelDistrict: district }),
   setNearbyDistrict: (district) => set({ nearbyDistrict: district }),
   setNavTarget: (district) => set({ navTarget: district }),
+  requestInterior: (target) =>
+    set((state) => {
+      // Only from on-foot exploration, one transition at a time, no-op moves.
+      if (state.controlMode !== "player") return {};
+      if (state.interiorTransition || target === state.interior) return {};
+      return {
+        interiorTransition: { target },
+        panelDistrict: null,
+        navTarget: target ? null : state.navTarget,
+      };
+    }),
+  commitInterior: () =>
+    set((state) =>
+      state.interiorTransition
+        ? {
+            interior: state.interiorTransition.target,
+            panelDistrict: null,
+            nearbyDistrict: null,
+            nearExit: false,
+          }
+        : {},
+    ),
+  endInteriorTransition: () => set({ interiorTransition: null }),
+  setNearExit: (nearExit) => set({ nearExit }),
   setControlsHelpVisible: (visible) => set({ controlsHelpVisible: visible }),
   focusDistrict: (district) =>
-    set({
-      controlMode: "cinematic",
-      activeDistrict: district,
-      panelDistrict: district,
-      navTarget: null,
-    }),
+    set((state) =>
+      // Cinematic focus flights only exist out in the plaza.
+      state.interior || state.interiorTransition
+        ? {}
+        : {
+            controlMode: "cinematic",
+            activeDistrict: district,
+            panelDistrict: district,
+            navTarget: null,
+          },
+    ),
   resumeExploration: () =>
     set({ controlMode: "player", activeDistrict: null, panelDistrict: null }),
   closePanel: () =>

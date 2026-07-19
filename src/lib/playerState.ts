@@ -15,6 +15,14 @@ export const playerState = {
   grounded: false,
   /** Raw rapier body handle, used to exclude the player from raycasts. */
   body: null as RapierRigidBody | null,
+  /**
+   * One-shot request from a teleport (interior enter/exit): the camera rig
+   * consumes it, sets its orbit yaw to this value and snaps instead of
+   * damping, so the fade never reveals a camera flying across the world.
+   */
+  snapYaw: null as number | null,
+  /** Last frame delta seen by the character loop — dev diagnostics only. */
+  lastDelta: 0,
 };
 
 export const PLAYER_SPAWN: [number, number, number] = [0, 0.4, 9];

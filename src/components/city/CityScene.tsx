@@ -12,6 +12,7 @@ import Skyline from "./Skyline";
 import DataCore from "./DataCore";
 import WorldColliders from "./WorldColliders";
 import PlayerCharacter from "./player/PlayerCharacter";
+import InteriorScene from "./interiors/InteriorScene";
 import PythonLabs from "./districts/PythonLabs";
 import DashboardDistrict from "./districts/DashboardDistrict";
 import InsightsTower from "./districts/InsightsTower";
@@ -25,6 +26,7 @@ const INTRO_HANDOFF_MS = 4500;
 export default function CityScene({ tier }: { tier: QualityTier }) {
   const preset = QUALITY_PRESETS[tier];
   const controlMode = useCityStore((s) => s.controlMode);
+  const interior = useCityStore((s) => s.interior);
 
   // Cinematic reveal → third-person handoff. If the visitor cinematically
   // focuses a district in the meantime, the handoff waits for "resume".
@@ -50,21 +52,28 @@ export default function CityScene({ tier }: { tier: QualityTier }) {
 
       <Physics gravity={[0, -22, 0]} colliders={false}>
         <CameraRig />
-        <WorldColliders />
         <PlayerCharacter />
-        <Ground reflectionResolution={preset.reflectionResolution} />
-        <DataCore sparkles={preset.sparkles} />
+        {interior ? (
+          // Indoors the plaza unmounts entirely — the interior is the world.
+          <InteriorScene districtId={interior} />
+        ) : (
+          <>
+            <WorldColliders />
+            <Ground reflectionResolution={preset.reflectionResolution} />
+            <DataCore sparkles={preset.sparkles} />
 
-        <PythonLabs />
-        <DashboardDistrict />
-        <InsightsTower />
-        <KnowledgeLibrary />
-        <CommandHub />
+            <PythonLabs />
+            <DashboardDistrict />
+            <InsightsTower />
+            <KnowledgeLibrary />
+            <CommandHub />
+          </>
+        )}
       </Physics>
 
-      <Skyline count={preset.skylineCount} />
+      {!interior && <Skyline count={preset.skylineCount} />}
 
-      {preset.stars && (
+      {preset.stars && !interior && (
         <Stars radius={230} depth={40} count={1400} factor={3.2} saturation={0} fade speed={0.5} />
       )}
     </>
