@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DISTRICT_MAP } from "@/lib/districts";
-import { useCityStore } from "@/lib/store";
+import { resolveTier, useCityStore } from "@/lib/store";
 import DistrictSite from "./DistrictSite";
 
 const district = DISTRICT_MAP["dashboard-district"];
@@ -26,6 +26,8 @@ interface Screen {
  */
 export default function DashboardDistrict() {
   const reducedMotion = useCityStore((s) => s.reducedMotion);
+  const tier = useCityStore((s) => resolveTier(s.quality, s.autoTier));
+  const ambientOff = reducedMotion || tier === "low";
   const screenMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
   const beaconMat = useRef<THREE.MeshStandardMaterial>(null);
 
@@ -54,14 +56,13 @@ export default function DashboardDistrict() {
   }, []);
 
   useFrame(({ clock }) => {
+    if (ambientOff) return;
     const t = clock.getElapsedTime();
-    if (!reducedMotion) {
-      screenMats.current.forEach((mat, i) => {
-        if (!mat) return;
-        const screen = screens[i];
-        mat.emissiveIntensity = 1.05 + Math.sin(t * 1.4 + screen.phase) * 0.45;
-      });
-    }
+    screenMats.current.forEach((mat, i) => {
+      if (!mat) return;
+      const screen = screens[i];
+      mat.emissiveIntensity = 1.05 + Math.sin(t * 1.4 + screen.phase) * 0.45;
+    });
     if (beaconMat.current) {
       beaconMat.current.emissiveIntensity = 1.5 + Math.sin(t * 3.2) * 1.4;
     }

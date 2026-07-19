@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DISTRICT_MAP } from "@/lib/districts";
-import { useCityStore } from "@/lib/store";
+import { resolveTier, useCityStore } from "@/lib/store";
 import DistrictSite from "./DistrictSite";
 
 const district = DISTRICT_MAP["knowledge-library"];
@@ -19,9 +19,10 @@ const SHELF_COUNT = 14;
 export default function KnowledgeLibrary() {
   const cardsRef = useRef<THREE.Group>(null);
   const reducedMotion = useCityStore((s) => s.reducedMotion);
+  const tier = useCityStore((s) => resolveTier(s.quality, s.autoTier));
 
   useFrame(({ clock }) => {
-    if (reducedMotion || !cardsRef.current) return;
+    if (reducedMotion || tier === "low" || !cardsRef.current) return;
     const t = clock.getElapsedTime();
     cardsRef.current.rotation.y = t * 0.18;
     cardsRef.current.position.y = 10.4 + Math.sin(t * 0.7) * 0.25;

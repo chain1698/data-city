@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DISTRICT_MAP } from "@/lib/districts";
-import { useCityStore } from "@/lib/store";
+import { resolveTier, useCityStore } from "@/lib/store";
 import DistrictSite from "./DistrictSite";
 
 const district = DISTRICT_MAP["insights-tower"];
@@ -21,10 +21,13 @@ export default function InsightsTower() {
   const orbitRef = useRef<THREE.Group>(null);
   const beaconMat = useRef<THREE.MeshStandardMaterial>(null);
   const reducedMotion = useCityStore((s) => s.reducedMotion);
+  const tier = useCityStore((s) => resolveTier(s.quality, s.autoTier));
+  const ambientOff = reducedMotion || tier === "low";
 
   useFrame(({ clock }) => {
+    if (ambientOff) return;
     const t = clock.getElapsedTime();
-    if (orbitRef.current && !reducedMotion) {
+    if (orbitRef.current) {
       orbitRef.current.rotation.y = t * 0.45;
     }
     if (beaconMat.current) {

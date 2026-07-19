@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DISTRICT_MAP } from "@/lib/districts";
-import { useCityStore } from "@/lib/store";
+import { resolveTier, useCityStore } from "@/lib/store";
 import DistrictSite from "./DistrictSite";
 
 const district = DISTRICT_MAP["command-hub"];
@@ -19,10 +19,15 @@ export default function CommandHub() {
   const beaconMat = useRef<THREE.MeshStandardMaterial>(null);
   const padRingMat = useRef<THREE.MeshStandardMaterial>(null);
   const reducedMotion = useCityStore((s) => s.reducedMotion);
+  const tier = useCityStore((s) => resolveTier(s.quality, s.autoTier));
+  // Ambient decoration is additive and purely cosmetic — off on Eco and
+  // under reduced motion, never gating anything that reads as "broken".
+  const ambientOff = reducedMotion || tier === "low";
 
   useFrame(({ clock }) => {
+    if (ambientOff) return;
     const t = clock.getElapsedTime();
-    if (haloRef.current && !reducedMotion) {
+    if (haloRef.current) {
       haloRef.current.rotation.z = t * 0.3;
       haloRef.current.position.y = 7.1 + Math.sin(t * 0.9) * 0.15;
     }

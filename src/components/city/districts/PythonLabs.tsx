@@ -4,7 +4,7 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DISTRICT_MAP } from "@/lib/districts";
-import { useCityStore } from "@/lib/store";
+import { resolveTier, useCityStore } from "@/lib/store";
 import DistrictSite from "./DistrictSite";
 
 const district = DISTRICT_MAP["python-labs"];
@@ -19,9 +19,10 @@ const STRUCTURE = { color: "#101a2c", roughness: 0.55, metalness: 0.35 };
 export default function PythonLabs() {
   const ringsRef = useRef<THREE.Group>(null);
   const reducedMotion = useCityStore((s) => s.reducedMotion);
+  const tier = useCityStore((s) => resolveTier(s.quality, s.autoTier));
 
   useFrame(({ clock }) => {
-    if (reducedMotion || !ringsRef.current) return;
+    if (reducedMotion || tier === "low" || !ringsRef.current) return;
     const t = clock.getElapsedTime();
     ringsRef.current.rotation.y = t * 0.35;
     ringsRef.current.children.forEach((ring, i) => {
