@@ -30,6 +30,8 @@ export const playerState = {
   position: new THREE.Vector3(...PLAYER_SPAWN),
   /** Camera world position, written by CameraRig every frame. */
   cameraPosition: new THREE.Vector3(),
+  /** Explorer facing angle (radians), written by PlayerCharacter every frame. */
+  heading: PLAYER_SPAWN_HEADING,
   grounded: false,
   /** Raw rapier body handle, used to exclude the player from raycasts. */
   body: null as RapierRigidBody | null,

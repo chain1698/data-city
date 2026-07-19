@@ -23,6 +23,15 @@ export type ControlMode = "cinematic" | "player";
 
 const QUALITY_STORAGE_KEY = "data-city-quality";
 const INTRO_STORAGE_KEY = "data-city-intro-seen";
+const MINIMAP_STORAGE_KEY = "data-city-minimap";
+/** Cooldown after any interior transition ends, refusing an instant re-trigger. */
+const TRANSITION_COOLDOWN_MS = 500;
+
+/** A generic interior exhibit reading panel (non-Command-Hub districts). */
+export interface ExhibitPanelTarget {
+  districtId: DistrictId;
+  index: number;
+}
 
 interface CityState {
   mode: AppMode;
@@ -42,6 +51,8 @@ interface CityState {
    * when returning to the plaza. The fade overlay drives commit/end.
    */
   interiorTransition: { target: DistrictId | null } | null;
+  /** Timestamp (ms) until which a new requestInterior() call is refused. */
+  transitionCooldownUntil: number;
   /** True while the explorer stands at an interior's exit gate. */
   nearExit: boolean;
   /** True while the skippable entry introduction captions are playing. */
@@ -50,6 +61,10 @@ interface CityState {
   hubNearby: HubStationId | null;
   /** Command Hub reading panel currently open — movement pauses while set. */
   hubPanel: HubStationId | null;
+  /** Nearest generic-interior exhibit index the explorer is standing at. */
+  exhibitNearby: number | null;
+  /** Generic-interior exhibit reading panel currently open — pauses movement. */
+  exhibitPanel: ExhibitPanelTarget | null;
   controlsHelpVisible: boolean;
   quality: QualitySetting;
   /** Tier used when quality is "auto"; degraded by the performance monitor. */
@@ -57,6 +72,8 @@ interface CityState {
   reducedMotion: boolean;
   /** True while the WebGL canvas is mounted and its context was created. */
   canvasReady: boolean;
+  /** Right-side radar HUD visibility, persisted. */
+  minimapVisible: boolean;
   setMode: (mode: AppMode) => void;
   setControlMode: (controlMode: ControlMode) => void;
   setActiveDistrict: (district: DistrictId | null) => void;
@@ -76,6 +93,9 @@ interface CityState {
   completeIntro: () => void;
   setHubNearby: (station: HubStationId | null) => void;
   setHubPanel: (station: HubStationId | null) => void;
+  setExhibitNearby: (index: number | null) => void;
+  /** Open a generic-interior exhibit's reading panel (mirrors setHubPanel). */
+  setExhibitPanel: (target: ExhibitPanelTarget | null) => void;
   setControlsHelpVisible: (visible: boolean) => void;
   /** Cinematic focus flight to a district, with its panel open. */
   focusDistrict: (district: DistrictId) => void;
@@ -87,6 +107,8 @@ interface CityState {
   degradeAutoTier: () => void;
   setReducedMotion: (reduced: boolean) => void;
   setCanvasReady: (ready: boolean) => void;
+  setMinimapVisible: (visible: boolean) => void;
+  toggleMinimap: () => void;
 }
 
 export const useCityStore = create<CityState>((set) => ({
@@ -98,15 +120,19 @@ export const useCityStore = create<CityState>((set) => ({
   navTarget: null,
   interior: null,
   interiorTransition: null,
+  transitionCooldownUntil: 0,
   nearExit: false,
   introActive: false,
   hubNearby: null,
   hubPanel: null,
+  exhibitNearby: null,
+  exhibitPanel: null,
   controlsHelpVisible: true,
   quality: "auto",
   autoTier: "high",
   reducedMotion: false,
   canvasReady: false,
+  minimapVisible: true,
   setMode: (mode) =>
     set({
       mode,
@@ -123,6 +149,8 @@ export const useCityStore = create<CityState>((set) => ({
       introActive: false,
       hubNearby: null,
       hubPanel: null,
+      exhibitNearby: null,
+      exhibitPanel: null,
       controlsHelpVisible: true,
     }),
   setControlMode: (controlMode) => set({ controlMode }),
@@ -135,6 +163,9 @@ export const useCityStore = create<CityState>((set) => ({
       // Only from on-foot exploration, one transition at a time, no-op moves.
       if (state.controlMode !== "player") return {};
       if (state.interiorTransition || target === state.interior) return {};
+      // Refuses an instant re-trigger for a short window after the previous
+      // transition finished (e.g. rapid repeated E/F presses at a boundary).
+      if (Date.now() < state.transitionCooldownUntil) return {};
       return {
         interiorTransition: { target },
         panelDistrict: null,
@@ -151,10 +182,13 @@ export const useCityStore = create<CityState>((set) => ({
             nearExit: false,
             hubNearby: null,
             hubPanel: null,
+            exhibitNearby: null,
+            exhibitPanel: null,
           }
         : {},
     ),
-  endInteriorTransition: () => set({ interiorTransition: null }),
+  endInteriorTransition: () =>
+    set({ interiorTransition: null, transitionCooldownUntil: Date.now() + TRANSITION_COOLDOWN_MS }),
   setNearExit: (nearExit) => set({ nearExit }),
   startIntro: () =>
     set((state) =>
@@ -173,6 +207,8 @@ export const useCityStore = create<CityState>((set) => ({
   },
   setHubNearby: (station) => set({ hubNearby: station }),
   setHubPanel: (station) => set({ hubPanel: station }),
+  setExhibitNearby: (index) => set({ exhibitNearby: index }),
+  setExhibitPanel: (target) => set({ exhibitPanel: target }),
   setControlsHelpVisible: (visible) => set({ controlsHelpVisible: visible }),
   focusDistrict: (district) =>
     set((state) =>
@@ -209,7 +245,35 @@ export const useCityStore = create<CityState>((set) => ({
     })),
   setReducedMotion: (reduced) => set({ reducedMotion: reduced }),
   setCanvasReady: (ready) => set({ canvasReady: ready }),
+  setMinimapVisible: (visible) => {
+    try {
+      window.localStorage.setItem(MINIMAP_STORAGE_KEY, visible ? "1" : "0");
+    } catch {
+      // Storage unavailable (private mode) — the setting still applies this session.
+    }
+    set({ minimapVisible: visible });
+  },
+  toggleMinimap: () => {
+    const next = !useCityStore.getState().minimapVisible;
+    useCityStore.getState().setMinimapVisible(next);
+  },
 }));
+
+/**
+ * True while any cursor-demanding overlay or transition owns the view:
+ * movement, camera drag and wheel zoom are all refused while this is true.
+ * Single source of truth for the "movement lock" concept (also exposed on
+ * __DC_DEBUG.store().movementLocked for automation).
+ */
+export function isExplorationLocked(state: CityState): boolean {
+  return Boolean(
+    state.hubPanel ||
+      state.exhibitPanel ||
+      state.introActive ||
+      state.panelDistrict ||
+      state.interiorTransition,
+  );
+}
 
 export function readIntroSeen(): boolean {
   try {
@@ -242,4 +306,16 @@ export function readStoredQuality(): QualitySetting | null {
 
 export function resolveTier(quality: QualitySetting, autoTier: QualityTier): QualityTier {
   return quality === "auto" ? autoTier : quality;
+}
+
+/** Reads the persisted minimap visibility, defaulting to visible (true). */
+export function readStoredMinimapVisible(): boolean {
+  try {
+    const value = window.localStorage.getItem(MINIMAP_STORAGE_KEY);
+    if (value === "0") return false;
+    if (value === "1") return true;
+  } catch {
+    // Ignore storage failures — default stays visible.
+  }
+  return true;
 }
