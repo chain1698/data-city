@@ -7,7 +7,17 @@ import type Rapier from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { DISTRICT_MAP, INTRO_POSE, OVERVIEW_POSE } from "@/lib/districts";
 import { PLAYER_SPAWN_HEADING, playerState } from "@/lib/playerState";
-import { useCityStore } from "@/lib/store";
+import { isExplorationLocked, useCityStore } from "@/lib/store";
+
+/** Default follow distance/pitch, reused by both spawn and the recenter key. */
+const DEFAULT_DIST = 7.5;
+const DEFAULT_PITCH = 0.36;
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
 
 const _desiredPos = new THREE.Vector3();
 const _desiredTgt = new THREE.Vector3();
@@ -39,7 +49,11 @@ export default function CameraRig() {
   const { world, rapier } = useRapier();
 
   // Start behind the spawned explorer, looking toward the Command Hub.
-  const orbit = useRef({ yaw: PLAYER_SPAWN_HEADING + Math.PI, pitch: 0.36, dist: 7.5 });
+  const orbit = useRef({
+    yaw: PLAYER_SPAWN_HEADING + Math.PI,
+    pitch: DEFAULT_PITCH,
+    dist: DEFAULT_DIST,
+  });
   const current = useRef({
     pos: new THREE.Vector3(...INTRO_POSE.position),
     tgt: new THREE.Vector3(...INTRO_POSE.target),
@@ -55,9 +69,9 @@ export default function CameraRig() {
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       const s = useCityStore.getState();
-      // Camera control is released whenever an HTML panel is open or the
-      // cinematic rig owns the view.
-      if (s.controlMode !== "player" || s.panelDistrict || s.activeDistrict || s.hubPanel) return;
+      // Camera control is released whenever an HTML panel/transition is open
+      // or the cinematic rig owns the view.
+      if (s.controlMode !== "player" || isExplorationLocked(s)) return;
       drag.on = true;
       drag.x = event.clientX;
       drag.y = event.clientY;
@@ -78,10 +92,23 @@ export default function CameraRig() {
       drag.on = false;
     };
     const onWheel = (event: WheelEvent) => {
-      if (useCityStore.getState().controlMode !== "player") return;
+      const s = useCityStore.getState();
+      if (s.controlMode !== "player" || isExplorationLocked(s)) return;
       event.preventDefault();
       const o = orbit.current;
       o.dist = THREE.MathUtils.clamp(o.dist + event.deltaY * 0.004, MIN_DIST, MAX_DIST);
+    };
+    // R — recenter the camera behind the player (only once R is confirmed
+    // unbound elsewhere; refused under the same lock rules as drag/wheel).
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "KeyR" || isTypingTarget(event.target)) return;
+      const s = useCityStore.getState();
+      if (s.controlMode !== "player" || isExplorationLocked(s)) return;
+      const o = orbit.current;
+      o.yaw = playerState.heading + Math.PI;
+      o.pitch = DEFAULT_PITCH;
+      o.dist = DEFAULT_DIST;
+      event.preventDefault();
     };
 
     el.addEventListener("pointerdown", onPointerDown);
@@ -89,12 +116,14 @@ export default function CameraRig() {
     window.addEventListener("pointerup", endDrag);
     window.addEventListener("blur", endDrag);
     el.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown);
     return () => {
       el.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", endDrag);
       window.removeEventListener("blur", endDrag);
       el.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
     };
   }, [gl]);
 

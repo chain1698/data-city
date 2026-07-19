@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { Bloom, EffectComposer } from "@react-three/postprocessing";
@@ -13,11 +13,18 @@ export default function CityCanvas() {
   const quality = useCityStore((s) => s.quality);
   const autoTier = useCityStore((s) => s.autoTier);
   const degradeAutoTier = useCityStore((s) => s.degradeAutoTier);
-  const setActiveDistrict = useCityStore((s) => s.setActiveDistrict);
+  const closePanel = useCityStore((s) => s.closePanel);
   const setCanvasReady = useCityStore((s) => s.setCanvasReady);
 
   const tier = resolveTier(quality, autoTier);
   const preset = QUALITY_PRESETS[tier];
+
+  // Antialiasing is a WebGL context-creation flag, so it can only be applied
+  // once at mount time. Freezing it here (instead of keying the Canvas on it)
+  // means quality-tier changes never remount the canvas — the player's
+  // physics body, position and the rest of the scene graph all survive a
+  // High <-> Eco cycle. dpr/bloom/reflections still update live via props.
+  const [frozenAntialias] = useState(() => preset.antialias);
 
   useEffect(() => {
     return () => setCanvasReady(false);
@@ -25,17 +32,15 @@ export default function CityCanvas() {
 
   return (
     <Canvas
-      // Antialiasing is a context-creation flag — remount the canvas when it flips.
-      key={preset.antialias ? "aa" : "noaa"}
       dpr={preset.dpr}
       gl={{
-        antialias: preset.antialias,
+        antialias: frozenAntialias,
         powerPreference: "high-performance",
         stencil: false,
       }}
       camera={{ fov: 55, near: 0.5, far: 420, position: INTRO_POSE.position }}
       onCreated={() => setCanvasReady(true)}
-      onPointerMissed={() => setActiveDistrict(null)}
+      onPointerMissed={() => closePanel()}
     >
       <Suspense fallback={null}>
         <CityScene tier={tier} />
